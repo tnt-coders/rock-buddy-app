@@ -46,6 +46,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check extended-range tuning names
+        run: dotnet run --project tests/extended-range-tuning -c Release
 
       # Pushes and PRs stop after checks: no installers, uploads, or releases.
       - name: Set requested installer version
