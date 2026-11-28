@@ -5,3 +5,6 @@ node_modules/
 
 rock_buddy_log*.txt
 .generated/
+
+/tests/extended-range-tuning/bin/
+/tests/extended-range-tuning/obj/
