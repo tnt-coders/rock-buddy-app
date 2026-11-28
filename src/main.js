@@ -789,6 +789,7 @@ function createWindow() {
     const gameOverlay = createGameOverlay({
         BrowserWindow,
         getGameBounds: createRocksmithWindowBounds(screen),
+        getCursorPoint: () => screen.getCursorScreenPoint(),
         preload: path.join(__dirname, '..', 'dist', 'preload.js'),
         webPreferences: backend.webPreferences,
         indexFile: 'src/index.html',
@@ -797,6 +798,8 @@ function createWindow() {
         if (event.sender === mainContents) gameOverlay.update(state);
     });
     ipcMain.handle('get-game-overlay-state', (event) => gameOverlay.current(event.sender));
+    ipcMain.on('game-overlay-size', (event, size) => gameOverlay.measure(event.sender, size));
+    ipcMain.on('game-overlay-drag', (event, action) => gameOverlay.drag(event.sender, action));
 
     // A reload or renderer crash skips React cleanup, so clear the line the old page left behind.
     mainContents.on('did-start-loading', () => gameOverlay.update(null));

@@ -1,45 +1,67 @@
-/* In-game overlay: styled after Steam's FPS counter (bright text on a solid black box). */
-
 html.game-overlay,
 html.game-overlay body {
     margin: 0;
     padding: 0;
+    min-width: 0;
     overflow: hidden;
     background: transparent !important;
     user-select: none;
 }
 
 .game-overlay-frame {
-    position: fixed;
-    inset: 8px;
-    display: flex;
-    pointer-events: none;
-}
-
-.game-overlay-frame.top-right { align-items: flex-start; justify-content: flex-end; }
-.game-overlay-frame.top-left { align-items: flex-start; justify-content: flex-start; }
-.game-overlay-frame.bottom-right { align-items: flex-end; justify-content: flex-end; }
-.game-overlay-frame.bottom-left { align-items: flex-end; justify-content: flex-start; }
-
-.game-overlay-text {
-    max-width: 100%;
+    display: inline-flex;
+    vertical-align: top;
+    align-items: center;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100vw;
+    gap: 5px;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     padding: 1px 5px;
     background: #010201;
+    cursor: move;
+    touch-action: none;
     font-family: Arial, Helvetica, sans-serif;
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
 }
 
-.game-overlay-text.small { font-size: 12px; }
-.game-overlay-text.medium { font-size: 15px; }
-.game-overlay-text.large { font-size: 19px; }
+.game-overlay-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
 
-/* Steam's counter green, with matching yellow, red and grey for the other states. */
-.game-overlay-text.verified { color: #3acb3a; }
-.game-overlay-text.maybe-verified { color: #e3c33a; }
-.game-overlay-text.unverified { color: #e5413b; }
-.game-overlay-text.ineligible { color: #9a9a9a; }
-.game-overlay-text.info { color: #d6d6d6; }
+.game-overlay-move-icon {
+    position: relative;
+    flex: 0 0 16px;
+    height: 16px;
+    visibility: hidden;
+    color: #eee;
+    font: 16px/16px Arial, Helvetica, sans-serif;
+}
+
+.game-overlay-frame:hover .game-overlay-move-icon {
+    visibility: visible;
+}
+
+.game-overlay-move-icon::before,
+.game-overlay-move-icon::after {
+    position: absolute;
+    inset: 0;
+    text-align: center;
+}
+
+.game-overlay-move-icon::before { content: '↔'; }
+.game-overlay-move-icon::after { content: '↕'; }
+
+.game-overlay-frame.small { font-size: 12px; }
+.game-overlay-frame.medium { font-size: 15px; }
+.game-overlay-frame.large { font-size: 19px; }
+
+.game-overlay-frame.verified { color: #3acb3a; }
+.game-overlay-frame.maybe-verified { color: #e3c33a; }
+.game-overlay-frame.unverified { color: #e5413b; }
+.game-overlay-frame.ineligible { color: #9a9a9a; }
+.game-overlay-frame.info { color: #d6d6d6; }

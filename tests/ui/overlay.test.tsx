@@ -1,7 +1,7 @@
 import './dom';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { gameOverlayLine } from '../../src/sniffer/overlay';
 import { VerificationState, type SnifferState } from '../../src/sniffer/sniffer';
 import { GameOverlay } from '../../src/overlay/GameOverlay';
@@ -129,6 +129,7 @@ test('the overlay view renders only what the main process sends', () => {
             listener = callback;
             return () => { unsubscribed = true; };
         },
+        measureGameOverlay: () => {},
         getGameOverlayState: async () => null,
     };
 
@@ -136,10 +137,10 @@ test('the overlay view renders only what the main process sends', () => {
     assert.ok(view.container.textContent === '');
 
     act(() => listener?.({ text: 'Lead · 3 verified · You: #3', tone: 'info', corner: 'top-left', size: 'large' }));
-    const text = view.container.querySelector('.game-overlay-text');
-    assert.ok(text?.textContent === 'Lead · 3 verified · You: #3');
-    assert.ok(text?.classList.contains('large') === true);
-    assert.ok(view.container.querySelector('.game-overlay-frame.top-left') !== null);
+    const frame = view.container.querySelector('.game-overlay-frame');
+    assert.ok(frame?.querySelector('.game-overlay-label')?.textContent === 'Lead · 3 verified · You: #3');
+    assert.ok(frame?.classList.contains('large') === true);
+    assert.ok(frame?.querySelector('.game-overlay-move-icon'));
 
     act(() => listener?.(null));
     assert.ok(view.container.textContent === '');
@@ -152,12 +153,13 @@ test('the overlay view shows a line that was sent before it subscribed', async (
     const line: GameOverlayState = { text: 'Lead · 12 verified · You: #5', tone: 'info', corner: 'top-right', size: 'medium' };
     (window as any).api = {
         onGameOverlayState: () => () => {},
+        measureGameOverlay: () => {},
         getGameOverlayState: async () => line,
     };
 
     const view = render(<GameOverlay />);
     await act(async () => {});
-    assert.ok(view.container.querySelector('.game-overlay-text')?.textContent === line.text);
+    assert.ok(view.container.querySelector('.game-overlay-label')?.textContent === line.text);
 });
 
 test('a pushed line is not replaced by an older fetched line', async () => {
@@ -168,11 +170,46 @@ test('a pushed line is not replaced by an older fetched line', async () => {
             listener = callback;
             return () => {};
         },
+        measureGameOverlay: () => {},
         getGameOverlayState: () => new Promise<GameOverlayState | null>((resolve) => { answer = resolve; }),
     };
 
     const view = render(<GameOverlay />);
     act(() => listener?.({ text: 'newer', tone: 'verified', corner: 'top-right', size: 'medium' }));
     await act(async () => answer?.({ text: 'older', tone: 'info', corner: 'top-right', size: 'medium' }));
-    assert.ok(view.container.querySelector('.game-overlay-text')?.textContent === 'newer');
+    assert.ok(view.container.querySelector('.game-overlay-label')?.textContent === 'newer');
+});
+
+test('the overlay captures the primary pointer and ends a cancelled drag', async () => {
+    const actions: string[] = [];
+    window.api = {
+        onGameOverlayState: () => () => {},
+        measureGameOverlay: () => {},
+        getGameOverlayState: async () => ({ text: 'Live', tone: 'verified', corner: 'top-right', size: 'medium' }),
+        dragGameOverlay: (action: string) => { actions.push(action); },
+    } as unknown as typeof window.api;
+
+    const view = render(<GameOverlay />);
+    await act(async () => {});
+    const frame = view.container.querySelector<HTMLDivElement>('.game-overlay-frame')!;
+    let captured = 0;
+    frame.setPointerCapture = id => { captured = id; };
+
+    function dispatch(type: string, pointerId: number, button = 0) {
+        const event = new window.MouseEvent(type, { button, bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'pointerId', { value: pointerId });
+        fireEvent(frame, event);
+    }
+
+    dispatch('pointerdown', 8, 2);
+    dispatch('pointermove', 8);
+    assert.deepEqual(actions, []);
+
+    dispatch('pointerdown', 3);
+    dispatch('pointermove', 8);
+    dispatch('pointermove', 3);
+    dispatch('pointercancel', 3);
+    dispatch('pointermove', 3);
+    assert.equal(captured, 3);
+    assert.deepEqual(actions, ['start', 'move', 'end']);
 });

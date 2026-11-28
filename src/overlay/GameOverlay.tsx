@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { GameOverlayState } from '../ui/desktop-state';
 
-// Render the single line that the main window's gameplay engine mirrors into this window.
-// This view has no session or reader of its own; it only displays what the main process sends.
+// The overlay displays the state mirrored by the main process and owns its pointer capture.
 export function GameOverlay() {
     const [state, setState] = useState<GameOverlayState | null>(null);
+    const frame = useRef<HTMLDivElement>(null);
+    const label = useRef<HTMLSpanElement>(null);
+    const text = useRef<HTMLSpanElement>(null);
+    const pointer = useRef<number | null>(null);
 
     useEffect(() => {
         let pushed = false;
         let active = true;
         const unsubscribe = window.api.onGameOverlayState((next) => {
             pushed = true;
+            if (!next) pointer.current = null;
             setState(next);
         });
 
@@ -24,11 +28,49 @@ export function GameOverlay() {
         };
     }, []);
 
+    useLayoutEffect(() => {
+        if (!frame.current || !label.current || !text.current) return;
+
+        // Measure the full inline text even when a narrow window currently clips it.
+        const panel = frame.current.getBoundingClientRect();
+        const labelWidth = label.current.getBoundingClientRect().width;
+        const textWidth = text.current.getBoundingClientRect().width;
+        window.api.measureGameOverlay({ width: panel.width - labelWidth + textWidth, height: panel.height });
+    }, [state?.text, state?.size]);
+
+    function startDrag(event: PointerEvent<HTMLDivElement>) {
+        if (event.button !== 0 || pointer.current !== null) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pointer.current = event.pointerId;
+        window.api.dragGameOverlay('start');
+    }
+
+    function moveDrag(event: PointerEvent<HTMLDivElement>) {
+        if (pointer.current === event.pointerId) window.api.dragGameOverlay('move');
+    }
+
+    function finishDrag(event: PointerEvent<HTMLDivElement>) {
+        if (pointer.current !== event.pointerId) return;
+        if (event.type === 'pointerup') window.api.dragGameOverlay('move');
+        pointer.current = null;
+        window.api.dragGameOverlay('end');
+    }
+
     if (!state) return null;
 
     return (
-        <div className={`game-overlay-frame ${state.corner}`}>
-            <span className={`game-overlay-text ${state.tone} ${state.size}`}>{state.text}</span>
+        <div
+            ref={frame}
+            className={`game-overlay-frame ${state.tone} ${state.size}`}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            onLostPointerCapture={finishDrag}
+        >
+            <span ref={label} className="game-overlay-label"><span ref={text}>{state.text}</span></span>
+            <span className="game-overlay-move-icon" aria-hidden="true" />
         </div>
     );
 }

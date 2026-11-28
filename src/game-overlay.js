@@ -1,4 +1,4 @@
-// Small click-through window that shows one line of gameplay status over Rocksmith.
+// Small window that shows one line of gameplay status over Rocksmith.
 // It only draws over Rocksmith in windowed or borderless mode; exclusive fullscreen hides it.
 
 const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
@@ -10,8 +10,9 @@ const MAX_TEXT_LENGTH = 200;
 const KEEP_ON_TOP_MS = 2000;
 const TRACK_WINDOW_MS = 200;
 
-// Wide enough for the longest live line at the large size; the transparent area is click-through.
+// Start with enough room to measure the readout, then fit the interactive window to it.
 const OVERLAY_SIZE = { width: 760, height: 44 };
+const OVERLAY_INSET = 8;
 
 // Accept only the fields the overlay renders so the renderer cannot resize or move it arbitrarily.
 function sanitizeOverlayState(state) {
@@ -26,23 +27,34 @@ function sanitizeOverlayState(state) {
     };
 }
 
-// Keep the overlay within Rocksmith's client area, including when the window is narrow.
-function overlayBounds(corner, gameBounds) {
-    const width = Math.min(OVERLAY_SIZE.width, gameBounds.width);
-    const height = Math.min(OVERLAY_SIZE.height, gameBounds.height);
+// Clamp the whole readout, including the hover icon, within the game's client area.
+function overlayBounds(corner, gameBounds, size, position) {
+    const insetX = Math.min(OVERLAY_INSET, Math.floor((gameBounds.width - 1) / 2));
+    const insetY = Math.min(OVERLAY_INSET, Math.floor((gameBounds.height - 1) / 2));
+    const width = Math.min(size.width, gameBounds.width - 2 * insetX);
+    const height = Math.min(size.height, gameBounds.height - 2 * insetY);
+    const right = gameBounds.width - width - insetX;
+    const bottom = gameBounds.height - height - insetY;
+    const x = position?.x ?? (corner.endsWith('left') ? insetX : right);
+    const y = position?.y ?? (corner.startsWith('top') ? insetY : bottom);
     return {
-        x: corner.endsWith('left') ? gameBounds.x : gameBounds.x + gameBounds.width - width,
-        y: corner.startsWith('top') ? gameBounds.y : gameBounds.y + gameBounds.height - height,
+        x: gameBounds.x + Math.max(insetX, Math.min(right, x)),
+        y: gameBounds.y + Math.max(insetY, Math.min(bottom, y)),
         width,
         height,
     };
 }
 
 // Create the window lazily and keep the latest line so a slow page load still shows it.
-function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferences, indexFile }) {
+function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, preload, webPreferences, indexFile }) {
     let overlay = null;
     let latest = null;
+    let sentState = null;
     let placedBounds = null;
+    let contentSize = null;
+    let configuredCorner = null;
+    let position = null;
+    let dragStart = null;
     let keepOnTopTimer = null;
     let trackingTimer = null;
 
@@ -81,28 +93,38 @@ function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferenc
             webPreferences: { preload, backgroundThrottling: false, ...webPreferences },
         });
 
-        // Stay above borderless games and let every click pass through to the game.
         overlay.setAlwaysOnTop(true, 'screen-saver');
-        overlay.setIgnoreMouseEvents(true);
         overlay.setMenuBarVisibility(false);
 
         overlay.on('closed', () => {
             stopTimers();
             overlay = null;
             placedBounds = null;
+            sentState = null;
+            contentSize = null;
+            dragStart = null;
         });
         placedBounds = bounds;
         overlay.loadFile(indexFile, { hash: '/overlay' });
     }
 
-    function syncPlacement(sendState = false) {
-        const gameBounds = getGameBounds();
+    function hide() {
+        dragStart = null;
+        if (!overlay || overlay.isDestroyed()) return;
+        if (sentState) {
+            overlay.webContents.send('game-overlay-state', null);
+            sentState = null;
+        }
+        if (overlay.isVisible()) overlay.hide();
+    }
+
+    function syncPlacement(gameBounds = getGameBounds()) {
         if (!gameBounds) {
-            if (overlay?.isVisible()) overlay.hide();
+            hide();
             return;
         }
 
-        const bounds = overlayBounds(latest.corner, gameBounds);
+        const bounds = overlayBounds(latest.corner, gameBounds, contentSize ?? OVERLAY_SIZE, position);
         if (!overlay || overlay.isDestroyed()) open(bounds);
 
         if (Object.keys(bounds).some(key => bounds[key] !== placedBounds[key])) {
@@ -110,12 +132,15 @@ function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferenc
             placedBounds = bounds;
         }
 
-        const showing = !overlay.isVisible();
-        if (sendState || showing) overlay.webContents.send('game-overlay-state', latest);
-        if (showing) {
+        if (latest !== sentState) {
+            overlay.webContents.send('game-overlay-state', latest);
+            sentState = latest;
+        }
+        if (contentSize && !overlay.isVisible()) {
             overlay.showInactive();
             raise();
         }
+        return bounds;
     }
 
     // Keep tracking while a game line exists, even when its text stays the same.
@@ -124,14 +149,17 @@ function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferenc
 
         if (!latest) {
             stopTimers();
-            if (overlay && !overlay.isDestroyed()) {
-                overlay.webContents.send('game-overlay-state', null);
-                overlay.hide();
-            }
+            hide();
             return;
         }
 
-        syncPlacement(true);
+        if (configuredCorner !== latest.corner) {
+            configuredCorner = latest.corner;
+            position = null;
+            dragStart = null;
+        }
+
+        syncPlacement();
         if (!trackingTimer) {
             trackingTimer = setInterval(syncPlacement, TRACK_WINDOW_MS);
             trackingTimer.unref?.();
@@ -148,13 +176,51 @@ function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferenc
         overlay = null;
     }
 
-    // Answer the overlay page's request for the current line once its listener is registered,
-    // so a line sent before the page finished loading is not lost.
-    function current(sender) {
-        return overlay && !overlay.isDestroyed() && sender === overlay.webContents ? latest : null;
+    function owns(sender) {
+        return overlay && !overlay.isDestroyed() && sender === overlay.webContents;
     }
 
-    return { update, destroy, current };
+    function measure(sender, size) {
+        if (!latest || !owns(sender)) return;
+        if (!Number.isFinite(size?.width) || !Number.isFinite(size.height) || size.width <= 0 || size.height <= 0) return;
+
+        const width = Math.min(OVERLAY_SIZE.width, Math.ceil(size.width));
+        const height = Math.min(OVERLAY_SIZE.height, Math.ceil(size.height));
+        if (contentSize?.width === width && contentSize.height === height) return;
+
+        contentSize = { width, height };
+        syncPlacement();
+    }
+
+    function drag(sender, action) {
+        if (!latest || !owns(sender) || !overlay.isVisible()) return;
+        if (action === 'end') {
+            dragStart = null;
+            return;
+        }
+
+        const cursor = getCursorPoint();
+        if (action === 'start') {
+            dragStart = { cursor, x: cursor.x - placedBounds.x, y: cursor.y - placedBounds.y };
+            return;
+        }
+        if (action !== 'move' || !dragStart) return;
+        if (cursor.x === dragStart.cursor.x && cursor.y === dragStart.cursor.y) return;
+
+        const gameBounds = getGameBounds();
+        if (!gameBounds) return;
+        dragStart.cursor = cursor;
+        position = { x: cursor.x - dragStart.x - gameBounds.x, y: cursor.y - dragStart.y - gameBounds.y };
+        const bounds = syncPlacement(gameBounds);
+        position = { x: bounds.x - gameBounds.x, y: bounds.y - gameBounds.y };
+    }
+
+    // Let a newly loaded overlay recover the line after it subscribes.
+    function current(sender) {
+        return owns(sender) ? latest : null;
+    }
+
+    return { update, destroy, current, measure, drag };
 }
 
 module.exports = { createGameOverlay, sanitizeOverlayState, overlayBounds, OVERLAY_SIZE };
