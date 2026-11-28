@@ -136,11 +136,11 @@ test('the overlay view renders only what the main process sends', () => {
     const view = render(<GameOverlay />);
     assert.ok(view.container.textContent === '');
 
-    act(() => listener?.({ text: 'Lead · 3 verified · You: #3', tone: 'info', corner: 'top-left', size: 'large' }));
+    act(() => listener?.({ text: 'Lead · 3 verified · You: #3', tone: 'info', size: 'large' }));
     const frame = view.container.querySelector('.game-overlay-frame');
     assert.ok(frame?.querySelector('.game-overlay-label')?.textContent === 'Lead · 3 verified · You: #3');
     assert.ok(frame?.classList.contains('large') === true);
-    assert.ok(frame?.querySelector('.game-overlay-move-icon'));
+    assert.equal(frame?.querySelector('.game-overlay-move-icon') === null, true);
 
     act(() => listener?.(null));
     assert.ok(view.container.textContent === '');
@@ -150,7 +150,7 @@ test('the overlay view renders only what the main process sends', () => {
 });
 
 test('the overlay view shows a line that was sent before it subscribed', async () => {
-    const line: GameOverlayState = { text: 'Lead · 12 verified · You: #5', tone: 'info', corner: 'top-right', size: 'medium' };
+    const line: GameOverlayState = { text: 'Lead · 12 verified · You: #5', tone: 'info', size: 'medium' };
     (window as any).api = {
         onGameOverlayState: () => () => {},
         measureGameOverlay: () => {},
@@ -175,8 +175,8 @@ test('a pushed line is not replaced by an older fetched line', async () => {
     };
 
     const view = render(<GameOverlay />);
-    act(() => listener?.({ text: 'newer', tone: 'verified', corner: 'top-right', size: 'medium' }));
-    await act(async () => answer?.({ text: 'older', tone: 'info', corner: 'top-right', size: 'medium' }));
+    act(() => listener?.({ text: 'newer', tone: 'verified', size: 'medium' }));
+    await act(async () => answer?.({ text: 'older', tone: 'info', size: 'medium' }));
     assert.ok(view.container.querySelector('.game-overlay-label')?.textContent === 'newer');
 });
 
@@ -185,7 +185,7 @@ test('the overlay captures the primary pointer and ends a cancelled drag', async
     window.api = {
         onGameOverlayState: () => () => {},
         measureGameOverlay: () => {},
-        getGameOverlayState: async () => ({ text: 'Live', tone: 'verified', corner: 'top-right', size: 'medium' }),
+        getGameOverlayState: async () => ({ text: 'Live', tone: 'verified', size: 'medium' }),
         dragGameOverlay: (action: string) => { actions.push(action); },
     } as unknown as typeof window.api;
 

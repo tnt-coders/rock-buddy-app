@@ -58,7 +58,7 @@ test('game overlay updates are sent as plain state and its subscription cleans u
     const { api, ipc } = bridge();
     const sent = [];
     ipc.send = (...args) => sent.push(args);
-    const state = { text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'top-right', size: 'medium' };
+    const state = { text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' };
 
     api.setGameOverlay(state);
     assert.deepEqual(sent, [['game-overlay-update', state]]);

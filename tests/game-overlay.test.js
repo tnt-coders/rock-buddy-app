@@ -52,17 +52,14 @@ test('overlay state keeps only the rendered fields and rejects unknown tones', (
     assert.equal(sanitizeOverlayState({ text: 'x', tone: 'rainbow' }), null);
     assert.deepEqual(
         sanitizeOverlayState({ text: 'a'.repeat(500), tone: 'verified', corner: 'middle', size: 'huge', x: 5 }),
-        { text: 'a'.repeat(200), tone: 'verified', corner: 'top-right', size: 'medium' },
+        { text: 'a'.repeat(200), tone: 'verified', size: 'medium' },
     );
 });
 
-test('overlay bounds keep the entire readout inset at any corner', () => {
-    assert.deepEqual(overlayBounds('top-right', gameBounds, readoutSize), { x: -248, y: 198, ...readoutSize });
-    assert.deepEqual(overlayBounds('top-left', gameBounds, readoutSize), { x: -992, y: 198, ...readoutSize });
-    assert.deepEqual(overlayBounds('bottom-left', gameBounds, readoutSize), { x: -992, y: 878, ...readoutSize });
-    assert.deepEqual(overlayBounds('bottom-right', gameBounds, readoutSize), { x: -248, y: 878, ...readoutSize });
+test('overlay bounds start at the top right and fit within small windows', () => {
+    assert.deepEqual(overlayBounds(gameBounds, readoutSize), { x: -248, y: 198, ...readoutSize });
     const small = { x: 100, y: 150, width: 500, height: 40 };
-    assert.deepEqual(overlayBounds('bottom-right', small, OVERLAY_SIZE), { x: 108, y: 158, width: 484, height: 24 });
+    assert.deepEqual(overlayBounds(small, OVERLAY_SIZE), { x: 108, y: 158, width: 484, height: 24 });
 });
 
 test('the interactive window stays hidden until measured and shows without taking focus', () => {
@@ -71,7 +68,7 @@ test('the interactive window stays hidden until measured and shows without takin
     gameOverlay.update(null);
     assert.equal(electron.windows.length, 0);
 
-    gameOverlay.update({ text: '10/10 (100.00%)', tone: 'verified', corner: 'bottom-right', size: 'small' });
+    gameOverlay.update({ text: '10/10 (100.00%)', tone: 'verified', size: 'small' });
     const [win] = electron.windows;
     assert.equal(win.options.focusable, false);
     assert.equal(win.options.transparent, true);
@@ -85,21 +82,21 @@ test('the interactive window stays hidden until measured and shows without takin
     assert.equal(win.topLevel, 'screen-saver');
     assert.equal(win.shownInactive, true);
     assert.deepEqual(win.loaded, ['src/index.html', { hash: '/overlay' }]);
-    assert.deepEqual(win.bounds, overlayBounds('bottom-right', gameBounds, readoutSize));
+    assert.deepEqual(win.bounds, overlayBounds(gameBounds, readoutSize));
     assert.deepEqual(win.sent.at(-1), ['game-overlay-state',
-        { text: '10/10 (100.00%)', tone: 'verified', corner: 'bottom-right', size: 'small' }]);
+        { text: '10/10 (100.00%)', tone: 'verified', size: 'small' }]);
 });
 
 test('hiding keeps the window for reuse and destroying closes it', () => {
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
-    gameOverlay.update({ text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'top-right', size: 'medium' });
+    gameOverlay.update({ text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' });
     const [win] = electron.windows;
     gameOverlay.measure(win.webContents, readoutSize);
     gameOverlay.update(null);
     assert.equal(win.visible, false);
 
-    gameOverlay.update({ text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'top-right', size: 'medium' });
+    gameOverlay.update({ text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' });
     assert.equal(electron.windows.length, 1);
     assert.equal(win.visible, true);
 
@@ -110,7 +107,7 @@ test('hiding keeps the window for reuse and destroying closes it', () => {
 test('showing the overlay again raises it above a game window opened while it was hidden', () => {
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
-    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'top-right', size: 'medium' };
+    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' };
     gameOverlay.update(line);
     const [win] = electron.windows;
     gameOverlay.measure(win.webContents, readoutSize);
@@ -132,7 +129,7 @@ test('a visible overlay keeps re-claiming the top until it is hidden', async (t)
     t.mock.timers.enable({ apis: ['setInterval'] });
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
-    gameOverlay.update({ text: '10/10 (100.00%)', tone: 'verified', corner: 'top-right', size: 'medium' });
+    gameOverlay.update({ text: '10/10 (100.00%)', tone: 'verified', size: 'medium' });
     const [win] = electron.windows;
     gameOverlay.measure(win.webContents, readoutSize);
 
@@ -148,7 +145,7 @@ test('a visible overlay keeps re-claiming the top until it is hidden', async (t)
 test('the overlay page can fetch the line it missed while loading', () => {
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
-    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'top-right', size: 'medium' };
+    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' };
     gameOverlay.update(line);
     const [win] = electron.windows;
 
@@ -171,7 +168,7 @@ test('the overlay follows window changes even when the line stays the same', (t)
     };
 
     const gameOverlay = overlay(electron);
-    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', corner: 'bottom-right', size: 'medium' };
+    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' };
     gameOverlay.update(line);
     assert.equal(electron.windows.length, 0);
 
@@ -180,11 +177,11 @@ test('the overlay follows window changes even when the line stays the same', (t)
     const [win] = electron.windows;
     gameOverlay.measure(win.webContents, readoutSize);
     assert.equal(win.visible, true);
-    assert.deepEqual(win.bounds, overlayBounds(line.corner, target, readoutSize));
+    assert.deepEqual(win.bounds, overlayBounds(target, readoutSize));
 
     target = { x: 200, y: 220, width: 590, height: 330 };
     t.mock.timers.tick(200);
-    assert.deepEqual(win.bounds, overlayBounds(line.corner, target, readoutSize));
+    assert.deepEqual(win.bounds, overlayBounds(target, readoutSize));
     assert.equal(win.sent.length, 1);
 
     target = null;
@@ -195,7 +192,7 @@ test('the overlay follows window changes even when the line stays the same', (t)
     t.mock.timers.tick(200);
     assert.equal(win.visible, true);
     assert.deepEqual(win.sent.at(-1), ['game-overlay-state', line]);
-    assert.deepEqual(win.bounds, overlayBounds(line.corner, target, readoutSize));
+    assert.deepEqual(win.bounds, overlayBounds(target, readoutSize));
 
     gameOverlay.update(null);
     const readsWhileActive = reads;
@@ -210,7 +207,7 @@ test('dragging clamps the whole readout and preserves its position when the game
     let target = gameBounds;
     electron.getGameBounds = () => target;
     const gameOverlay = overlay(electron);
-    const line = { text: 'Live', tone: 'verified', corner: 'top-right', size: 'medium' };
+    const line = { text: 'Live', tone: 'verified', size: 'medium' };
 
     gameOverlay.update(line);
     const [win] = electron.windows;
@@ -227,16 +224,16 @@ test('dragging clamps the whole readout and preserves its position when the game
     Object.assign(electron.cursor, { x: -1500, y: 2000 });
     gameOverlay.drag(win.webContents, 'move');
     gameOverlay.drag(win.webContents, 'end');
-    assert.deepEqual(win.bounds, overlayBounds('bottom-left', target, readoutSize));
+    assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
 
     target = { ...target, x: 200, y: 100 };
     t.mock.timers.tick(200);
-    assert.deepEqual(win.bounds, overlayBounds('bottom-left', target, readoutSize));
+    assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
 
     gameOverlay.update(null);
     gameOverlay.update(line);
-    assert.deepEqual(win.bounds, overlayBounds('bottom-left', target, readoutSize));
-    gameOverlay.update({ ...line, corner: 'top-left' });
-    assert.deepEqual(win.bounds, overlayBounds('top-left', target, readoutSize));
+    assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
+    gameOverlay.update({ ...line, text: 'New line' });
+    assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
     gameOverlay.destroy();
 });

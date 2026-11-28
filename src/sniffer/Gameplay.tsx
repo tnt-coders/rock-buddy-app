@@ -5,9 +5,8 @@ import { gameOverlayLine } from './overlay';
 import { useAuth } from '../ui/Session';
 import { errorMessage } from '../ui/api';
 import { useQueryClient } from '@tanstack/react-query';
-import type { GameOverlayCorner, GameOverlaySize, GameOverlayState } from '../ui/desktop-state';
+import type { GameOverlaySize, GameOverlayState } from '../ui/desktop-state';
 
-const overlayCorners: GameOverlayCorner[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
 const overlaySizes: GameOverlaySize[] = ['small', 'medium', 'large'];
 
 type Runtime = { engine: Sniffer | null; error?: string; paused: boolean; retry: () => void };
@@ -80,17 +79,15 @@ export function GameplayProvider({ children }: { children: ReactNode }) {
             // Read this account's overlay settings.
             const read = (key: string) => window.api.storeGet(`user_data.${auth.user_id}.${key}`);
             const enabled = (await read('game_overlay')) === true;
-            const savedCorner = await read('game_overlay_corner');
             const savedSize = await read('game_overlay_size');
             if (cancelled || !enabled) return;
 
-            const corner = overlayCorners.includes(savedCorner) ? savedCorner : 'top-right';
             const size = overlaySizes.includes(savedSize) ? savedSize : 'medium';
 
             // The engine publishes every refresh, so only send the overlay a changed line.
             const send = () => {
                 const line = gameOverlayLine(engine.getSnapshot(), auth.user_id);
-                const next: GameOverlayState | null = line ? { ...line, corner, size } : null;
+                const next: GameOverlayState | null = line ? { ...line, size } : null;
                 const key = JSON.stringify(next);
                 if (key === previous) return;
                 previous = key;

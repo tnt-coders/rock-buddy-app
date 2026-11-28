@@ -15,15 +15,15 @@ html.game-overlay body {
     box-sizing: border-box;
     width: max-content;
     max-width: 100vw;
-    gap: 5px;
     overflow: hidden;
     padding: 1px 5px;
-    background: #010201;
-    cursor: move;
+    background: transparent;
+    cursor: pointer;
     touch-action: none;
     font-family: Arial, Helvetica, sans-serif;
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
+    text-shadow: 0 0 2px #000, 0 1px 2px #000;
 }
 
 .game-overlay-label {
@@ -32,29 +32,6 @@ html.game-overlay body {
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-
-.game-overlay-move-icon {
-    position: relative;
-    flex: 0 0 16px;
-    height: 16px;
-    visibility: hidden;
-    color: #eee;
-    font: 16px/16px Arial, Helvetica, sans-serif;
-}
-
-.game-overlay-frame:hover .game-overlay-move-icon {
-    visibility: visible;
-}
-
-.game-overlay-move-icon::before,
-.game-overlay-move-icon::after {
-    position: absolute;
-    inset: 0;
-    text-align: center;
-}
-
-.game-overlay-move-icon::before { content: '↔'; }
-.game-overlay-move-icon::after { content: '↕'; }
 
 .game-overlay-frame.small { font-size: 12px; }
 .game-overlay-frame.medium { font-size: 15px; }

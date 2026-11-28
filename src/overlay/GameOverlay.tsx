@@ -70,7 +70,6 @@ export function GameOverlay() {
             onLostPointerCapture={finishDrag}
         >
             <span ref={label} className="game-overlay-label"><span ref={text}>{state.text}</span></span>
-            <span className="game-overlay-move-icon" aria-hidden="true" />
         </div>
     );
 }

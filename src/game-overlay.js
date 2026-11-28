@@ -1,7 +1,6 @@
 // Small window that shows one line of gameplay status over Rocksmith.
 // It only draws over Rocksmith in windowed or borderless mode; exclusive fullscreen hides it.
 
-const CORNERS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
 const SIZES = ['small', 'medium', 'large'];
 const TONES = ['verified', 'maybe-verified', 'unverified', 'ineligible', 'info'];
 const MAX_TEXT_LENGTH = 200;
@@ -22,21 +21,20 @@ function sanitizeOverlayState(state) {
     return {
         text: state.text.slice(0, MAX_TEXT_LENGTH),
         tone: state.tone,
-        corner: CORNERS.includes(state.corner) ? state.corner : 'top-right',
         size: SIZES.includes(state.size) ? state.size : 'medium',
     };
 }
 
-// Clamp the whole readout, including the hover icon, within the game's client area.
-function overlayBounds(corner, gameBounds, size, position) {
+// Start in the top-right corner and clamp any dragged position to the game's client area.
+function overlayBounds(gameBounds, size, position) {
     const insetX = Math.min(OVERLAY_INSET, Math.floor((gameBounds.width - 1) / 2));
     const insetY = Math.min(OVERLAY_INSET, Math.floor((gameBounds.height - 1) / 2));
     const width = Math.min(size.width, gameBounds.width - 2 * insetX);
     const height = Math.min(size.height, gameBounds.height - 2 * insetY);
     const right = gameBounds.width - width - insetX;
     const bottom = gameBounds.height - height - insetY;
-    const x = position?.x ?? (corner.endsWith('left') ? insetX : right);
-    const y = position?.y ?? (corner.startsWith('top') ? insetY : bottom);
+    const x = position?.x ?? right;
+    const y = position?.y ?? insetY;
     return {
         x: gameBounds.x + Math.max(insetX, Math.min(right, x)),
         y: gameBounds.y + Math.max(insetY, Math.min(bottom, y)),
@@ -52,7 +50,6 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
     let sentState = null;
     let placedBounds = null;
     let contentSize = null;
-    let configuredCorner = null;
     let position = null;
     let dragStart = null;
     let keepOnTopTimer = null;
@@ -124,7 +121,7 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
             return;
         }
 
-        const bounds = overlayBounds(latest.corner, gameBounds, contentSize ?? OVERLAY_SIZE, position);
+        const bounds = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, position);
         if (!overlay || overlay.isDestroyed()) open(bounds);
 
         if (Object.keys(bounds).some(key => bounds[key] !== placedBounds[key])) {
@@ -151,12 +148,6 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
             stopTimers();
             hide();
             return;
-        }
-
-        if (configuredCorner !== latest.corner) {
-            configuredCorner = latest.corner;
-            position = null;
-            dragStart = null;
         }
 
         syncPlacement();
