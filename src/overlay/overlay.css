@@ -11,7 +11,7 @@ html.game-overlay body {
 
 .game-overlay-frame {
     position: fixed;
-    inset: 0;
+    inset: 8px;
     display: flex;
     pointer-events: none;
 }

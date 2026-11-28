@@ -16,16 +16,24 @@ const verificationTones: Record<VerificationState, GameOverlayTone> = {
     [VerificationState.None]: 'ineligible',
 };
 
+// RockSniffer can keep the last song when the game moves to an unrelated menu.
+const songBrowserStage = /^(?:learnasong|las|scoreattack|sa)_?(?:songs|songlist|songselect(?:ion)?|songoptions)$/;
+const songPlayStage = /^(?:learnasong|las|scoreattack|sa|nonstopplay|nsp)_?(?:game|pause|riffrepeater)$/;
+const songPauseSubmenus = new Set([
+    'riffrepeater', 'riffrepeater_advancedsettings', 'riffrepeater_pause',
+    'mixermenu', 'helplist', 'sidelist', 'tuner', 'calibrationmeter',
+]);
+
 // Turn one Sniffer snapshot into the single line shown over the game, or null to hide it.
 export function gameOverlayLine(state: SnifferState, userId: number): GameOverlayLine | null {
     // Hide the overlay while Rocksmith or RockSniffer is unavailable or no song is selected.
     if (state.error || !state.song) return null;
 
-    const live = state.live;
+    const { live, gameStage } = state;
     const suffix = state.lurkMode ? ' · Lurk mode' : '';
 
     // During a song, mirror the live feed counters.
-    if (live?.active) {
+    if (live?.active && (songPlayStage.test(gameStage) || songPauseSubmenus.has(gameStage))) {
         const time = `${durationString(live.songTimer)}/${durationString(live.songLength)}`;
         const notes = live.noteData;
         const text = notes
@@ -36,6 +44,7 @@ export function gameOverlayLine(state: SnifferState, userId: number): GameOverla
     }
 
     // In the song list, summarise the leaderboard that the Sniffer already downloaded.
+    if (!songBrowserStage.test(gameStage)) return null;
     return { text: leaderboardSummary(state, userId) + suffix, tone: 'info' };
 }
 

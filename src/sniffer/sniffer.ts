@@ -22,6 +22,7 @@ export interface SnifferState {
     status: string;
     error: string | null;
     song: SongInfo | null;
+    gameStage: string;
     live: LiveFeed | null;
     paths: string[];
     path: string;
@@ -119,6 +120,7 @@ export class Sniffer {
         status: 'Waiting...',
         error: null,
         song: null,
+        gameStage: '',
         live: null,
         paths: [],
         path: 'lead',
@@ -443,17 +445,23 @@ export class Sniffer {
 
     // Show live counters and retain the completed run after returning to the song menu.
     private updateLiveFeed(data: any): void {
+        const stage = data.memoryReadout.gameStage;
+        const gameStage = typeof stage === 'string' ? stage.trim().toLowerCase() : '';
         // Keep the final run visible when the player returns to the song menu.
         if (!approxEqual(data.memoryReadout.songTimer, 0)) {
             this.publish({
+                gameStage,
                 live: {
                     ...data.memoryReadout,
                     songLength: data.songDetails.songLength,
                     active: true,
                 },
             });
-        } else if (this.state.live?.active) {
-            this.publish({ live: { ...this.state.live, active: false } });
+        } else {
+            const live = this.state.live;
+            if (live?.active || gameStage !== this.state.gameStage) {
+                this.publish({ gameStage, live: live?.active ? { ...live, active: false } : live });
+            }
         }
     }
 

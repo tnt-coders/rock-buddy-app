@@ -119,6 +119,29 @@ test('reader activity follows gameplay pauses and recovers after an error', asyn
     assert.equal(sniffer.getSnapshot().activity, 'waiting');
 });
 
+test('the reader publishes menu transitions even when it retains the last song', async () => {
+    const Sniffer = loadSniffer();
+    const sniffer = new Sniffer({}, {}, { enabled: () => false }, { user_id: 1 });
+    const songDetails = { songID: 'one', songLength: 100 };
+    const data = { songDetails, memoryReadout: { gameStage: 'LearnASong_Pause', songTimer: 30 } };
+    sniffer.sniff = async () => data;
+    sniffer.updatePath = () => {};
+    sniffer.monitorProgress = sniffer.checkSnort = async () => {};
+
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'learnasong_pause');
+    assert.equal(sniffer.getSnapshot().live.active, true);
+    data.memoryReadout = { gameStage: 'LearnASong_Songs', songTimer: 0 };
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'learnasong_songs');
+    assert.equal(sniffer.getSnapshot().live.active, false);
+
+    data.memoryReadout = { gameStage: 'MainMenu', songTimer: 0 };
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'mainmenu');
+    assert.equal(sniffer.getSnapshot().song, songDetails);
+});
+
 // Feed real updater results into the running engine without a network request.
 async function betaFixture({ enabled = true, version = '1.12.0-beta.7' } = {}) {
     const { EventEmitter } = require('node:events');

@@ -29,7 +29,7 @@ function menuState(change: Partial<SnifferState> = {}): SnifferState {
             songName: "Say It Ain't So", albumName: 'Weezer', albumYear: 1994, songLength: 180,
             toolkit: { version: '1', author: 'Charter' },
         },
-        live: null, paths: ['Lead', 'Rhythm', 'Bass'], path: 'lead', pathLocked: false,
+        gameStage: 'learnasong_songs', live: null, paths: ['Lead', 'Rhythm', 'Bass'], path: 'lead', pathLocked: false,
         mode: 'las', difficulty: 'hard', lurkMode: false, canSnort: true, newVersion: false,
         verification: VerificationState.None, verificationMessage: '', scoreRevision: 0,
         leaderboard: { message: '', scores: [], mode: 'las', selection: leadSelection },
@@ -40,6 +40,7 @@ function menuState(change: Partial<SnifferState> = {}): SnifferState {
 function liveState(verification: VerificationState): SnifferState {
     return menuState({
         verification,
+        gameStage: 'learnasong_game',
         live: {
             active: true, mode: 0, songTimer: 100, songLength: 180,
             noteData: { TotalNotesHit: 390, TotalNotes: 390, Accuracy: 100, CurrentHitStreak: 390, HighestHitStreak: 390 },
@@ -105,6 +106,19 @@ test('the song list line reports loading, missing paths and lurk mode', () => {
 test('the overlay hides when no song is detected or the reader reports a problem', () => {
     assert.equal(gameOverlayLine(menuState({ song: null }), me), null);
     assert.equal(gameOverlayLine(menuState({ error: 'Waiting for Rocksmith...' }), me), null);
+});
+
+test('the overlay hides stale song data outside the song browser and gameplay', () => {
+    for (const gameStage of ['', 'mainmenu', 'mainmenu_pause', 'guitarcade_listing', 'shop', 'learnasong_songreview']) {
+        assert.equal(gameOverlayLine(menuState({ gameStage }), me), null, gameStage);
+        assert.equal(gameOverlayLine({ ...liveState(VerificationState.Verified), gameStage }, me), null, gameStage);
+    }
+    assert.equal(gameOverlayLine(menuState({ gameStage: 'sa_songlist' }), me)?.tone, 'info');
+
+    const paused = liveState(VerificationState.MaybeVerified);
+    for (const gameStage of ['learnasong_pause', 'scoreattack_pause', 'riffrepeater_pause', 'mixermenu']) {
+        assert.equal(gameOverlayLine({ ...paused, gameStage }, me)?.tone, 'maybe-verified', gameStage);
+    }
 });
 
 test('the overlay view renders only what the main process sends', () => {
