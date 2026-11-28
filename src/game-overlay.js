@@ -8,6 +8,7 @@ const MAX_TEXT_LENGTH = 200;
 
 // How often a visible overlay re-claims the top of the window stack.
 const KEEP_ON_TOP_MS = 2000;
+const TRACK_WINDOW_MS = 200;
 
 // Wide enough for the longest live line at the large size; the transparent area is click-through.
 const OVERLAY_SIZE = { width: 760, height: 44 };
@@ -25,23 +26,25 @@ function sanitizeOverlayState(state) {
     };
 }
 
-// Place the overlay in a corner of the primary display, covering the taskbar like a game would.
-function overlayBounds(corner, displayBounds) {
-    const { x, y, width, height } = displayBounds;
+// Keep the overlay within Rocksmith's client area, including when the window is narrow.
+function overlayBounds(corner, gameBounds) {
+    const width = Math.min(OVERLAY_SIZE.width, gameBounds.width);
+    const height = Math.min(OVERLAY_SIZE.height, gameBounds.height);
     return {
-        x: corner.endsWith('left') ? x : x + width - OVERLAY_SIZE.width,
-        y: corner.startsWith('top') ? y : y + height - OVERLAY_SIZE.height,
-        width: OVERLAY_SIZE.width,
-        height: OVERLAY_SIZE.height,
+        x: corner.endsWith('left') ? gameBounds.x : gameBounds.x + gameBounds.width - width,
+        y: corner.startsWith('top') ? gameBounds.y : gameBounds.y + gameBounds.height - height,
+        width,
+        height,
     };
 }
 
 // Create the window lazily and keep the latest line so a slow page load still shows it.
-function createGameOverlay({ BrowserWindow, screen, preload, webPreferences, indexFile }) {
+function createGameOverlay({ BrowserWindow, getGameBounds, preload, webPreferences, indexFile }) {
     let overlay = null;
     let latest = null;
-    let placedCorner = null;
+    let placedBounds = null;
     let keepOnTopTimer = null;
+    let trackingTimer = null;
 
     // Raise the overlay without activating it. A restarted Rocksmith opens a new game window
     // above the hidden overlay, and showing a window again does not move it back to the front.
@@ -51,14 +54,16 @@ function createGameOverlay({ BrowserWindow, screen, preload, webPreferences, ind
         overlay.moveTop();
     }
 
-    function stopKeepingOnTop() {
+    function stopTimers() {
         clearInterval(keepOnTopTimer);
+        clearInterval(trackingTimer);
         keepOnTopTimer = null;
+        trackingTimer = null;
     }
 
-    function open() {
+    function open(bounds) {
         overlay = new BrowserWindow({
-            ...overlayBounds('top-right', screen.getPrimaryDisplay().bounds),
+            ...bounds,
             show: false,
             frame: false,
             transparent: true,
@@ -82,44 +87,54 @@ function createGameOverlay({ BrowserWindow, screen, preload, webPreferences, ind
         overlay.setMenuBarVisibility(false);
 
         overlay.on('closed', () => {
-            stopKeepingOnTop();
+            stopTimers();
             overlay = null;
-            placedCorner = null;
+            placedBounds = null;
         });
+        placedBounds = bounds;
         overlay.loadFile(indexFile, { hash: '/overlay' });
     }
 
-    // Show, move, or hide the overlay for the latest gameplay line.
+    function syncPlacement(sendState = false) {
+        const gameBounds = getGameBounds();
+        if (!gameBounds) {
+            if (overlay?.isVisible()) overlay.hide();
+            return;
+        }
+
+        const bounds = overlayBounds(latest.corner, gameBounds);
+        if (!overlay || overlay.isDestroyed()) open(bounds);
+
+        if (Object.keys(bounds).some(key => bounds[key] !== placedBounds[key])) {
+            overlay.setBounds(bounds);
+            placedBounds = bounds;
+        }
+
+        const showing = !overlay.isVisible();
+        if (sendState || showing) overlay.webContents.send('game-overlay-state', latest);
+        if (showing) {
+            overlay.showInactive();
+            raise();
+        }
+    }
+
+    // Keep tracking while a game line exists, even when its text stays the same.
     function update(state) {
         latest = sanitizeOverlayState(state);
 
         if (!latest) {
-            stopKeepingOnTop();
+            stopTimers();
             if (overlay && !overlay.isDestroyed()) {
                 overlay.webContents.send('game-overlay-state', null);
                 overlay.hide();
             }
-
-            // Re-measure the display next time in case its resolution or scaling changed meanwhile.
-            placedCorner = null;
             return;
         }
 
-        if (!overlay || overlay.isDestroyed()) open();
-
-        if (placedCorner !== latest.corner) {
-            overlay.setBounds(overlayBounds(latest.corner, screen.getPrimaryDisplay().bounds));
-            placedCorner = latest.corner;
-        }
-
-        overlay.webContents.send('game-overlay-state', latest);
-        if (!overlay.isVisible()) {
-            overlay.showInactive();
-            raise();
-        }
-
-        // Rocksmith can be restarted or re-focused while the overlay is up, so keep re-claiming the top.
-        if (!keepOnTopTimer) {
+        syncPlacement(true);
+        if (!trackingTimer) {
+            trackingTimer = setInterval(syncPlacement, TRACK_WINDOW_MS);
+            trackingTimer.unref?.();
             keepOnTopTimer = setInterval(raise, KEEP_ON_TOP_MS);
             keepOnTopTimer.unref?.();
         }
@@ -127,7 +142,7 @@ function createGameOverlay({ BrowserWindow, screen, preload, webPreferences, ind
 
     // Close the overlay with the main window so it cannot keep the app running.
     function destroy() {
-        stopKeepingOnTop();
+        stopTimers();
         latest = null;
         if (overlay && !overlay.isDestroyed()) overlay.destroy();
         overlay = null;

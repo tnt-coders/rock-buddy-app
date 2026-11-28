@@ -16,6 +16,7 @@ const { createSupportCheckout } = require('./support-checkout');
 const { isSupportLocation } = require('./support-link');
 const { restoreWindowState, trackWindowState, applyWindowSize } = require('./window-state');
 const { createGameOverlay } = require('./game-overlay');
+const { createRocksmithWindowBounds } = require('./rocksmith-window');
 const { MINIMUM_SIZE } = require('./window-size');
 const { pathToFileURL } = require('node:url');
 let supportCheckout = null;
@@ -787,7 +788,7 @@ function createWindow() {
     const mainContents = win.webContents;
     const gameOverlay = createGameOverlay({
         BrowserWindow,
-        screen,
+        getGameBounds: createRocksmithWindowBounds(screen),
         preload: path.join(__dirname, '..', 'dist', 'preload.js'),
         webPreferences: backend.webPreferences,
         indexFile: 'src/index.html',
