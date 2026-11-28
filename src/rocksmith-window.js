@@ -9,22 +9,23 @@ function createWindowsGameBounds(screen, executable = 'rocksmith2014.exe') {
     const koffi = require('koffi');
     const user32 = koffi.load('user32.dll');
     const kernel32 = koffi.load('kernel32.dll');
-    const rect = koffi.struct({ left: 'int32_t', top: 'int32_t', right: 'int32_t', bottom: 'int32_t' });
-    const point = koffi.struct({ x: 'int32_t', y: 'int32_t' });
     const windowCallback = koffi.proto('int __stdcall (void *window, intptr_t data)');
     const enumWindows = user32.func('EnumWindows', 'int', [koffi.pointer(windowCallback), 'intptr_t']);
     const isVisible = user32.func('int IsWindowVisible(void *window)');
     const isMinimized = user32.func('int IsIconic(void *window)');
     const owner = user32.func('void *GetWindow(void *window, uint32_t command)');
     const windowProcessId = user32.func('uint32_t GetWindowThreadProcessId(void *window, _Out_ uint32_t *processId)');
-    const clientRect = user32.func('GetClientRect', 'int', ['void *', koffi.out(koffi.pointer(rect))]);
-    const clientToScreen = user32.func('ClientToScreen', 'int', ['void *', koffi.inout(koffi.pointer(point))]);
+    const clientRect = user32.func('int GetClientRect(void *window, void *rect)');
+    const clientToScreen = user32.func('int ClientToScreen(void *window, void *point)');
     const setDpiContext = user32.func('intptr_t SetThreadDpiAwarenessContext(intptr_t context)');
     const openProcess = kernel32.func('void *OpenProcess(uint32_t access, int inherit, uint32_t processId)');
     const processImage = kernel32.func('int QueryFullProcessImageNameW(void *process, uint32_t flags, void *name, _Inout_ uint32_t *length)');
     const closeHandle = kernel32.func('int CloseHandle(void *handle)');
 
     const image = Buffer.alloc(32768 * 2);
+    // A Win32 RECT contains four LONGs and a POINT contains two.
+    const area = Buffer.alloc(16);
+    const origin = Buffer.alloc(8);
     let gameWindow = null;
     let gameProcessId = 0;
 
@@ -64,8 +65,7 @@ function createWindowsGameBounds(screen, executable = 'rocksmith2014.exe') {
         }
         if (!gameWindow || isMinimized(gameWindow)) return null;
 
-        const area = {};
-        const origin = { x: 0, y: 0 };
+        origin.fill(0);
         const previousContext = setDpiContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if (!previousContext) return null;
         try {
@@ -74,10 +74,10 @@ function createWindowsGameBounds(screen, executable = 'rocksmith2014.exe') {
             setDpiContext(previousContext);
         }
 
-        const width = area.right - area.left;
-        const height = area.bottom - area.top;
+        const width = area.readInt32LE(8) - area.readInt32LE(0);
+        const height = area.readInt32LE(12) - area.readInt32LE(4);
         if (width <= 0 || height <= 0) return null;
-        return screen.screenToDipRect(null, { x: origin.x, y: origin.y, width, height });
+        return screen.screenToDipRect(null, { x: origin.readInt32LE(0), y: origin.readInt32LE(4), width, height });
     };
 }
 
