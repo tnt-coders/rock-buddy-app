@@ -319,3 +319,47 @@ test('engine startup restores the saved path lock for the current account', asyn
     assert.equal(second.getSnapshot().pathLocked, false);
     second.stop();
 });
+
+test('a test version shows one steady message instead of re-snorting every refresh', async () => {
+    const Sniffer = loadSniffer();
+    let profileReads = 0;
+    const rocksmith = {
+        importHistory: true,
+        newProfileDataAvailable: async () => false,
+        getProfileData: async () => { profileReads++; return null; },
+    };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const messages = [];
+    sniffer.subscribe(() => messages.push(sniffer.getSnapshot().leaderboard.message));
+    sniffer.send = async (url) => assert.fail(`test versions must not reach ${url}`);
+
+    const data = { songDetails: { songID: 'song', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'MainMenu' } };
+
+    // Snort as soon as the song is selected, then keep refreshing like the real loop does.
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    for (let refresh = 0; refresh < 20; refresh++) await sniffer.checkSnort(data);
+
+    assert.equal(profileReads, 0);
+    assert.ok(!messages.includes('*Snort*'));
+    assert.equal(messages.at(-1), 'Test versions of songs are not supported.');
+    assert.equal(new Set(messages.filter(Boolean)).size, 1);
+});
+
+test('a test version from the previous Nonstop Play song does not stop the next song from loading', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => true, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+
+    const previous = { songDetails: { songID: 'test-song', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' } };
+    const next = { songDetails: { songID: 'next-song', toolkit: { author: 'Charter', version: '1' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' } };
+
+    // Selecting the next song in Nonstop Play snorts the previous (test) song first.
+    sniffer._previousRocksnifferData = previous;
+    await sniffer.checkSnort(next);
+    assert.equal(sniffer._syncSongId, 'next-song');
+    assert.equal(sniffer._snorted, false);
+});

@@ -1028,6 +1028,23 @@ export class Sniffer {
 
     // Import only the detected song's saved history, then refresh its leaderboard.
     private async snort(rocksnifferData: any) {
+        // Test versions are never synced; mark them done so the refresh loop does not retry every tick.
+        if (String(rocksnifferData['songDetails']['toolkit']['version']).trim() == 'test') {
+            // Nonstop Play snorts the previous song after the next one is selected; leave the new song alone.
+            if (rocksnifferData['songDetails']['songID'] !== this._syncSongId) return;
+
+            this._snorted = true;
+            this._timeSinceLastSnort = 0;
+            this.publish({
+                leaderboard: {
+                    message: 'Test versions of songs are not supported.',
+                    scores: null,
+                    mode: this._gameMode,
+                },
+            });
+            return;
+        }
+
         this.publish({
             status: 'Snorting data...',
             leaderboard: { message: '*Snort*', scores: null, mode: this._gameMode },
@@ -1154,16 +1171,6 @@ export class Sniffer {
         const host = await window.api.getHost();
 
         logMessage(snortData['version']);
-        if (snortData['version'].trim() == 'test') {
-            this.publish({
-                leaderboard: {
-                    message: 'Test versions of songs are not supported.',
-                    scores: null,
-                    mode: this._gameMode,
-                },
-            });
-            return false;
-        }
 
         const sync_response = await this.send(host + '/api/data/sniffer_sync.php', {
             auth_data: this.auth,
