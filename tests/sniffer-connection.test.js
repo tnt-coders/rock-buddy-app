@@ -290,6 +290,9 @@ test('locked paths survive song changes and gameplay without requesting missing 
     await sniffer.showLeaderboard(data);
     assert.equal(sent[1].body.arrangement, 'rhythm');
     assert.ok(sent[1].url.endsWith('/get_scores_sa.php'));
+    assert.deepEqual({ ...sniffer.getSnapshot().leaderboard.selection }, {
+        songId: 'two', chartHash: 'file', path: 'rhythm', difficulty: sent[1].body.difficulty,
+    });
 
     // Unlocking restores the existing live arrangement detection and missing-path fallback.
     sniffer._pathLocked = false;

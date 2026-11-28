@@ -11,6 +11,7 @@ import type { GameOverlayState } from '../../src/ui/desktop-state';
 afterEach(cleanup);
 
 const me = 7;
+const leadSelection = { songId: 'song', chartHash: 'hash', path: 'lead', difficulty: 'hard' };
 
 function score(user_id: number, verified: boolean, mastery: number): Score {
     return {
@@ -31,7 +32,7 @@ function menuState(change: Partial<SnifferState> = {}): SnifferState {
         live: null, paths: ['Lead', 'Rhythm', 'Bass'], path: 'lead', pathLocked: false,
         mode: 'las', difficulty: 'hard', lurkMode: false, canSnort: true, newVersion: false,
         verification: VerificationState.None, verificationMessage: '', scoreRevision: 0,
-        leaderboard: { message: '', scores: [], mode: 'las' },
+        leaderboard: { message: '', scores: [], mode: 'las', selection: leadSelection },
         ...change,
     };
 }
@@ -58,18 +59,37 @@ test('the live line mirrors the live feed and is coloured by verification', () =
 test('the song list line counts verified scores and finds this account', () => {
     const scores = [score(1, true, 1), score(2, true, 0.99), score(me, true, 0.98), score(4, false, 1)];
     assert.equal(
-        gameOverlayLine(menuState({ leaderboard: { message: '', scores, mode: 'las' } }), me)?.text,
+        gameOverlayLine(menuState({ leaderboard: { message: '', scores, mode: 'las', selection: leadSelection } }), me)?.text,
         'Lead · 3 verified · You: #3',
     );
 
     // An unverified score alone does not give this account a verified place.
     const unverifiedOnly = [score(1, true, 1), score(me, false, 1)];
     assert.equal(
-        gameOverlayLine(menuState({ leaderboard: { message: '', scores: unverifiedOnly, mode: 'las' } }), me)?.text,
+        gameOverlayLine(menuState({ leaderboard: { message: '', scores: unverifiedOnly, mode: 'las', selection: leadSelection } }), me)?.text,
         'Lead · 1 verified · You: no verified score',
     );
 
     assert.equal(gameOverlayLine(menuState(), me)?.text, 'Lead · no verified scores yet');
+});
+
+test('the song list waits for scores matching the selected chart and filters', () => {
+    const lead = menuState({
+        leaderboard: { message: '', scores: [score(me, true, 1)], mode: 'las', selection: leadSelection },
+    });
+    const bass = { ...lead, path: 'bass' };
+    assert.equal(gameOverlayLine(bass, me)?.text, 'Bass · loading…');
+    assert.equal(gameOverlayLine({ ...lead, mode: 'sa' }, me)?.text, 'Lead · loading…');
+    assert.equal(gameOverlayLine({ ...lead, song: { ...lead.song!, songID: 'another' } }, me)?.text, 'Lead · loading…');
+    assert.equal(gameOverlayLine({ ...lead, song: { ...lead.song!, psarcFileHash: 'new-hash' } }, me)?.text, 'Lead · loading…');
+    assert.equal(gameOverlayLine({ ...lead, difficulty: 'expert' }, me)?.text, 'Lead · 1 verified · You: #1');
+
+    const expert = { ...lead, mode: 'sa', difficulty: 'expert', leaderboard: { ...lead.leaderboard, mode: 'sa' } };
+    assert.equal(gameOverlayLine(expert, me)?.text, 'Lead · loading…');
+    assert.equal(gameOverlayLine({
+        ...expert,
+        leaderboard: { ...expert.leaderboard, selection: { ...leadSelection, difficulty: 'expert' } },
+    }, me)?.text, 'Lead SA Expert · 1 score · You: #1');
 });
 
 test('the song list line reports loading, missing paths and lurk mode', () => {

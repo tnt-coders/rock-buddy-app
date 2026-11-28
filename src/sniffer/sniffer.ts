@@ -34,7 +34,12 @@ export interface SnifferState {
     verification: VerificationState;
     verificationMessage: string;
     scoreRevision: number;
-    leaderboard: { message: string; scores: Score[] | null; mode: string };
+    leaderboard: {
+        message: string;
+        scores: Score[] | null;
+        mode: string;
+        selection?: { songId: string; chartHash: string; path: string; difficulty: string };
+    };
 }
 
 // Startup and song selection are normal waiting states, not reader failures.
@@ -1306,6 +1311,7 @@ export class Sniffer {
                 message: scores.error || '',
                 scores: Array.isArray(scores) ? scores : null,
                 mode,
+                selection: { songId: song.songID, chartHash: song.psarcFileHash, path, difficulty },
             },
         });
     }

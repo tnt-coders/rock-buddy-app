@@ -46,7 +46,19 @@ function leaderboardSummary(state: SnifferState, userId: number): string {
     if (!pathName) return `${label} · not available`;
 
     // Countdown and snort messages are routine loading states; other messages explain a problem.
-    const { scores, message, mode } = state.leaderboard;
+    const { scores, message, mode, selection } = state.leaderboard;
+    // The Sniffer can retain the previous results while refreshing a different selection.
+    if (
+        selection &&
+        (selection.songId !== state.song?.songID ||
+            selection.chartHash !== state.song?.psarcFileHash ||
+            selection.path !== state.path ||
+            mode !== state.mode ||
+            (mode === 'sa' && selection.difficulty !== state.difficulty))
+    ) {
+        return `${label} · loading…`;
+    }
+
     if (!scores) {
         const loading = !message || message.startsWith('Snorting') || message === '*Snort*';
         return `${label} · ${loading ? 'loading…' : message}`;
