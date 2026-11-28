@@ -2,7 +2,7 @@ import './dom';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { act, cleanup, render } from '@testing-library/react';
-import { gameOverlayLine } from '../../src/sniffer/overlay';
+import { createGameOverlayLines, gameOverlayLine } from '../../src/sniffer/overlay';
 import { VerificationState, type SnifferState } from '../../src/sniffer/sniffer';
 import { GameOverlay } from '../../src/overlay/GameOverlay';
 import type { Score } from '../../src/common/types';
@@ -141,4 +141,24 @@ test('a pushed line is not replaced by an older fetched line', async () => {
     act(() => listener?.({ text: 'newer', tone: 'verified', corner: 'top-right', size: 'medium' }));
     await act(async () => answer?.({ text: 'older', tone: 'info', corner: 'top-right', size: 'medium' }));
     assert.ok(view.container.querySelector('.game-overlay-text')?.textContent === 'newer');
+});
+
+test('changing path or song shows loading until the matching leaderboard arrives', () => {
+    const lines = createGameOverlayLines(me);
+    const leadScores = { message: '', scores: [score(1, true, 1), score(me, true, 0.9)], mode: 'las' as const };
+    const lead = menuState({ leaderboard: leadScores });
+    assert.equal(lines(lead)?.text, 'Lead · 2 verified · You: #2');
+
+    // The path changes first; the Lead scores are still in the snapshot while the sync runs.
+    const rhythm = { ...lead, path: 'rhythm' };
+    assert.equal(lines(rhythm)?.text, 'Rhythm · loading…');
+    assert.equal(lines(rhythm)?.text, 'Rhythm · loading…');
+
+    // A new leaderboard object belongs to the selection that was current when it arrived.
+    const rhythmScores = { message: '', scores: [score(me, true, 1)], mode: 'las' as const };
+    assert.equal(lines({ ...rhythm, leaderboard: rhythmScores })?.text, 'Rhythm · 1 verified · You: #1');
+
+    // Switching songs behaves the same way.
+    const other = { ...rhythm, leaderboard: rhythmScores, song: { ...rhythm.song!, songID: 'other' } };
+    assert.equal(lines(other)?.text, 'Rhythm · loading…');
 });

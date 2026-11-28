@@ -16,8 +16,25 @@ const verificationTones: Record<VerificationState, GameOverlayTone> = {
     [VerificationState.None]: 'ineligible',
 };
 
+// Follow which song and filters the displayed leaderboard was loaded for. The engine updates the
+// selection immediately but keeps the old leaderboard until the new one arrives, which can take a
+// while during a sync or a retry, so the overlay must not label old scores with the new selection.
+export function createGameOverlayLines(userId: number): (state: SnifferState) => GameOverlayLine | null {
+    let leaderboard: SnifferState['leaderboard'] | undefined;
+    let loadedFor = '';
+
+    return (state) => {
+        const selection = [state.song?.songID, state.path, state.mode, state.difficulty].join('|');
+        if (state.leaderboard !== leaderboard) {
+            leaderboard = state.leaderboard;
+            loadedFor = selection;
+        }
+        return gameOverlayLine(state, userId, loadedFor === selection);
+    };
+}
+
 // Turn one Sniffer snapshot into the single line shown over the game, or null to hide it.
-export function gameOverlayLine(state: SnifferState, userId: number): GameOverlayLine | null {
+export function gameOverlayLine(state: SnifferState, userId: number, leaderboardCurrent = true): GameOverlayLine | null {
     // Hide the overlay while Rocksmith or RockSniffer is unavailable or no song is selected.
     if (state.error || !state.song) return null;
 
@@ -36,17 +53,18 @@ export function gameOverlayLine(state: SnifferState, userId: number): GameOverla
     }
 
     // In the song list, summarise the leaderboard that the Sniffer already downloaded.
-    return { text: leaderboardSummary(state, userId) + suffix, tone: 'info' };
+    return { text: leaderboardSummary(state, userId, leaderboardCurrent) + suffix, tone: 'info' };
 }
 
 // Describe the selected arrangement's leaderboard and this account's place on it.
-function leaderboardSummary(state: SnifferState, userId: number): string {
+function leaderboardSummary(state: SnifferState, userId: number, leaderboardCurrent: boolean): string {
     const pathName = state.paths.find((path) => path.toLowerCase() === state.path);
     const label = pathName ?? capitalize(state.path);
     if (!pathName) return `${label} · not available`;
 
     // Countdown and snort messages are routine loading states; other messages explain a problem.
     const { scores, message, mode } = state.leaderboard;
+    if (!leaderboardCurrent) return `${label} · loading…`;
     if (!scores) {
         const loading = !message || message.startsWith('Snorting') || message === '*Snort*';
         return `${label} · ${loading ? 'loading…' : message}`;

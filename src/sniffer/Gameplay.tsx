@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Sniffer } from './sniffer';
-import { gameOverlayLine } from './overlay';
+import { createGameOverlayLines } from './overlay';
 import { useAuth } from '../ui/Session';
 import { errorMessage } from '../ui/api';
 import { useQueryClient } from '@tanstack/react-query';
@@ -88,8 +88,9 @@ export function GameplayProvider({ children }: { children: ReactNode }) {
             const size = overlaySizes.includes(savedSize) ? savedSize : 'medium';
 
             // The engine publishes every refresh, so only send the overlay a changed line.
+            const overlayLine = createGameOverlayLines(auth.user_id);
             const send = () => {
-                const line = gameOverlayLine(engine.getSnapshot(), auth.user_id);
+                const line = overlayLine(engine.getSnapshot());
                 const next: GameOverlayState | null = line ? { ...line, corner, size } : null;
                 const key = JSON.stringify(next);
                 if (key === previous) return;
