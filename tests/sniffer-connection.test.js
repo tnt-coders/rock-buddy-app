@@ -360,6 +360,83 @@ test('a test version from the previous Nonstop Play song does not stop the next 
     // Selecting the next song in Nonstop Play snorts the previous (test) song first.
     sniffer._previousRocksnifferData = previous;
     await sniffer.checkSnort(next);
-    assert.equal(sniffer._syncSongId, 'next-song');
+    assert.equal(sniffer._syncChart, 'next-song|undefined');
     assert.equal(sniffer._snorted, false);
+});
+
+test('a new save while a test version is selected does not queue a snort every refresh', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => true,
+        getProfileData: async () => assert.fail('test versions must not read the save') };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const data = { songDetails: { songID: 'song', psarcFileHash: 'a', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'LAS_SongList' } };
+
+    let snorts = 0;
+    const snort = sniffer.snort.bind(sniffer);
+    sniffer.snort = async (snortData) => { snorts++; return snort(snortData); };
+
+    // Select the chart, then let its countdown finish. Rocksmith has written a save the test version
+    // will never read, so it stays "new" on every refresh.
+    sniffer._snort = false;
+    await sniffer.checkSnort(data);
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    for (let refresh = 0; refresh < 20; refresh++) await sniffer.checkSnort(data);
+
+    assert.equal(snorts, 1);
+    assert.equal(sniffer.getSnapshot().leaderboard.message, 'Test versions of songs are not supported.');
+});
+
+test('a regular chart with the same song ID as a test version loads its own leaderboard', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => false, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const song = { songID: 'song', toolkit: { author: 'Charter', version: 'test' } };
+    const testChart = { songDetails: { ...song, psarcFileHash: 'a' }, memoryReadout: { gameStage: 'LAS_SongList' } };
+    const regularChart = { songDetails: { ...song, psarcFileHash: 'b', toolkit: { author: 'Charter', version: '2' } },
+        memoryReadout: { gameStage: 'LAS_SongList' } };
+
+    await sniffer.checkSnort(testChart);
+    assert.equal(sniffer.getSnapshot().leaderboard.message, 'Test versions of songs are not supported.');
+
+    // The new chart file starts a fresh countdown instead of keeping the test-version state.
+    await sniffer.checkSnort(regularChart);
+    assert.equal(sniffer._snorted, false);
+    assert.match(sniffer.getSnapshot().leaderboard.message, /^Snorting data in/);
+});
+
+test('syncing the previous Nonstop Play song leaves the next song free to load its leaderboard', async () => {
+    const Sniffer = loadSniffer();
+    let newSave = true;
+    const rocksmith = { importHistory: false, newProfileDataAvailable: async () => newSave, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const chart = (songID, psarcFileHash) => ({
+        songDetails: { songID, psarcFileHash, arrangements: [], toolkit: { author: 'Charter', version: '1' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' },
+    });
+    const previous = chart('one', 'a');
+    const next = chart('two', 'b');
+
+    const synced = [];
+    const shown = [];
+    sniffer.syncWithServer = async (snortData) => { synced.push(snortData.song_key); return true; };
+    sniffer.showLeaderboard = async (data) => { shown.push(data.songDetails.songID); };
+
+    // Selecting the next song syncs the previous song's new save first.
+    sniffer._previousRocksnifferData = previous;
+    await sniffer.checkSnort(next);
+    assert.deepEqual(synced, ['one']);
+    assert.deepEqual(shown, []);
+    assert.equal(sniffer._snorted, false);
+
+    // The next song still snorts on its own and shows its leaderboard.
+    newSave = false;
+    sniffer._previousRocksnifferData = next;
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    await sniffer.checkSnort(next);
+    assert.deepEqual(synced, ['one', 'two']);
+    assert.deepEqual(shown, ['two']);
+    assert.equal(sniffer._snorted, true);
 });
