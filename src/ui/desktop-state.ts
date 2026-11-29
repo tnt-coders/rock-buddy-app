@@ -9,3 +9,13 @@ export interface ConnectionState {
     connected: boolean;
     message: string;
 }
+
+// One line of text mirrored into the in-game overlay window.
+export type GameOverlayTone = 'verified' | 'maybe-verified' | 'unverified' | 'ineligible' | 'info';
+export type GameOverlaySize = 'small' | 'medium' | 'large';
+
+export interface GameOverlayState {
+    text: string;
+    tone: GameOverlayTone;
+    size: GameOverlaySize;
+}

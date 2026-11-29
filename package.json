@@ -26,6 +26,7 @@
         "electron-store": "^11.0.2",
         "electron-updater": "6.8.9",
         "glob": "^11.0.3",
+        "koffi": "3.3.8",
         "open-file-explorer": "^1.0.2",
         "react": "19.3.0",
         "react-dom": "19.3.0",

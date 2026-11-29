@@ -22,6 +22,7 @@ export interface SnifferState {
     status: string;
     error: string | null;
     song: SongInfo | null;
+    gameStage: string;
     live: LiveFeed | null;
     paths: string[];
     path: string;
@@ -34,7 +35,12 @@ export interface SnifferState {
     verification: VerificationState;
     verificationMessage: string;
     scoreRevision: number;
-    leaderboard: { message: string; scores: Score[] | null; mode: string };
+    leaderboard: {
+        message: string;
+        scores: Score[] | null;
+        mode: string;
+        selection?: { songId: string; chartHash: string; path: string; difficulty: string };
+    };
 }
 
 // Startup and song selection are normal waiting states, not reader failures.
@@ -114,6 +120,7 @@ export class Sniffer {
         status: 'Waiting...',
         error: null,
         song: null,
+        gameStage: '',
         live: null,
         paths: [],
         path: 'lead',
@@ -438,17 +445,23 @@ export class Sniffer {
 
     // Show live counters and retain the completed run after returning to the song menu.
     private updateLiveFeed(data: any): void {
+        const stage = data.memoryReadout.gameStage;
+        const gameStage = typeof stage === 'string' ? stage.trim().toLowerCase() : '';
         // Keep the final run visible when the player returns to the song menu.
         if (!approxEqual(data.memoryReadout.songTimer, 0)) {
             this.publish({
+                gameStage,
                 live: {
                     ...data.memoryReadout,
                     songLength: data.songDetails.songLength,
                     active: true,
                 },
             });
-        } else if (this.state.live?.active) {
-            this.publish({ live: { ...this.state.live, active: false } });
+        } else {
+            const live = this.state.live;
+            if (live?.active || gameStage !== this.state.gameStage) {
+                this.publish({ gameStage, live: live?.active ? { ...live, active: false } : live });
+            }
         }
     }
 
@@ -1306,6 +1319,7 @@ export class Sniffer {
                 message: scores.error || '',
                 scores: Array.isArray(scores) ? scores : null,
                 mode,
+                selection: { songId: song.songID, chartHash: song.psarcFileHash, path, difficulty },
             },
         });
     }
