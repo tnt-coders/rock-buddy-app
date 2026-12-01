@@ -2,12 +2,12 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useLocation } from 'react-router-dom';
 import { Sniffer } from './sniffer';
 import { gameOverlayLine } from './overlay';
+import { onOverlayEnabled, readOverlayEnabled } from '../overlay/enabled';
 import { useAuth } from '../ui/Session';
 import { errorMessage } from '../ui/api';
 import { useQueryClient } from '@tanstack/react-query';
-import type { GameOverlaySize, GameOverlayState } from '../ui/desktop-state';
+import type { GameOverlayState } from '../ui/desktop-state';
 
-const overlaySizes: GameOverlaySize[] = ['small', 'medium', 'large'];
 
 type Runtime = { engine: Sniffer | null; error?: string; paused: boolean; retry: () => void };
 const GameplayContext = createContext<Runtime | null>(null);
@@ -75,33 +75,48 @@ export function GameplayProvider({ children }: { children: ReactNode }) {
         let unsubscribe: (() => void) | undefined;
         let previous = '';
 
-        void (async () => {
-            // Read this account's overlay settings.
-            const read = (key: string) => window.api.storeGet(`user_data.${auth.user_id}.${key}`);
-            const enabled = (await read('game_overlay')) === true;
-            const savedSize = await read('game_overlay_size');
-            if (cancelled || !enabled) return;
+        let enabled: boolean | undefined;
+        const currentEngine = engine;
 
-            const size = overlaySizes.includes(savedSize) ? savedSize : 'medium';
+        // The native overlay reads saved appearance. This effect only mirrors the current game line.
+        function send(line: GameOverlayState | null) {
+            const key = JSON.stringify(line);
+            if (key === previous) return;
+            previous = key;
+            window.api.setGameOverlay(line);
+        }
 
-            // The engine publishes every refresh, so only send the overlay a changed line.
-            const send = () => {
-                const line = gameOverlayLine(engine.getSnapshot(), auth.user_id);
-                const next: GameOverlayState | null = line ? { ...line, size } : null;
-                const key = JSON.stringify(next);
-                if (key === previous) return;
-                previous = key;
-                window.api.setGameOverlay(next);
-            };
-            send();
-            unsubscribe = engine.subscribe(send);
-        })();
+        const publish = () => {
+            const line = gameOverlayLine(currentEngine.getSnapshot(), auth.user_id);
+            send(line ? { ...line, size: 'medium' } : null);
+        };
+
+        function setEnabled(next: boolean) {
+            if (next === enabled) return;
+            enabled = next;
+            unsubscribe?.();
+            unsubscribe = undefined;
+            if (enabled) {
+                publish();
+                unsubscribe = currentEngine.subscribe(publish);
+            } else if (previous) {
+                send(null);
+            }
+        }
+
+        const stopListening = onOverlayEnabled(auth.user_id, setEnabled);
+        void readOverlayEnabled(auth.user_id).then(value => {
+            if (!cancelled && enabled === undefined) setEnabled(value);
+        }).catch(() => {
+            if (!cancelled) window.api.logMessage('Could not read the in-game overlay preference.');
+        });
 
         // Hide a visible overlay when gameplay stops, Config opens, or the account signs out.
         return () => {
             cancelled = true;
+            stopListening();
             unsubscribe?.();
-            if (previous && previous !== 'null') window.api.setGameOverlay(null);
+            if (previous) send(null);
         };
     }, [auth.user_id, configuring, engine]);
 

@@ -1211,3 +1211,50 @@ th {
     background: var(--select-background);
     border-color: var(--select-border);
 }
+
+.whats-new-dialog {
+    width: min(32rem, calc(100vw - 48px));
+    max-height: calc(100dvh - 48px);
+    overflow: auto;
+}
+
+.whats-new-dialog h3 {
+    margin: 0 0 12px;
+}
+
+.whats-new-dialog ul {
+    padding-inline-start: 20px;
+}
+
+.whats-new-dialog li + li {
+    margin-top: 5px;
+}
+
+.whats-new-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 12px;
+    border: 1px solid var(--panel-border, #595960);
+    border-radius: 8px;
+}
+
+.whats-new-preview .game-overlay-frame {
+    max-width: 100%;
+    cursor: default;
+    white-space: normal;
+}
+
+.whats-new-tuning span {
+    font-variant-numeric: tabular-nums;
+}
+
+.whats-new-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+}

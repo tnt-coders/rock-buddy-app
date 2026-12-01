@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../ui/Session';
 import { useResource } from '../ui/useResource';
+import { writeOverlayEnabled } from '../overlay/enabled';
 import { useAction } from '../ui/useAction';
 import { AsyncState } from '../ui/AsyncState';
 import { Modal } from '../ui/Modal';
@@ -98,7 +99,11 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
         // Show the edit immediately without dimming every other control.
         showSettings(next);
         try {
-            await window.api.storeSet(prefix + key, value);
+            if (key === 'game_overlay') {
+                await writeOverlayEnabled(auth.user_id, Boolean(value));
+            } else {
+                await window.api.storeSet(prefix + key, value);
+            }
         } catch (failure) {
             showSettings(previous);
             throw failure;

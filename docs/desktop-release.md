@@ -378,6 +378,29 @@ and Sniffer status while playing, waiting, changing tabs and opening Config.
 The rehearsal backend and sandbox PayPal are unchanged. This candidate is not
 approval to merge or publish the production release.
 
+## What’s new popup
+
+Use `src/ui/WhatsNew.tsx` for a short, illustrated introduction to features that
+benefit from a walkthrough. Keep the full release notes in `src/ui/Changelog.tsx`.
+Use the shared `Modal` and `useStartupNotice` pattern from the support welcome.
+The app waits for the support welcome to finish and for a signed-in account
+before displaying What’s new.
+
+- Choose a new `whatsNewSeenKey` for a new set of highlights. Reuse that key
+  across beta builds and the stable release when they show the same highlights.
+  The installation records the key before showing the popup so it appears once.
+- Show one feature per page with a concrete preview, compatibility information,
+  and an action when the user can try the feature immediately. Use **Next** and
+  **Looks good!** to navigate and dismiss the popup.
+- Route external links through the desktop bridge. For direct settings changes,
+  use the same preference and write path as the corresponding Config control.
+  The overlay toggle uses `src/overlay/enabled.ts` so it also updates a running reader.
+- Only hide edition-specific pages when the installed edition can be identified
+  reliably at startup. The RS Extended Range page states the September 2022
+  Remastered requirement because the startup renderer has no edition signal.
+- Test a first launch, a repeat launch, and opening the popup after the support
+  welcome. Verify that any settings change takes effect without leaving the popup.
+
 ## Automatic updates
 
 Installed Windows builds check at startup and every four hours. A manual

@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { SessionProvider, useSession, useAuth } from './Session';
 import { ThemeProvider } from './Theme';
@@ -21,6 +21,7 @@ import { GameplayProvider } from '../sniffer/Gameplay';
 import { TeamPage } from '../team/TeamPage';
 import { SupportOverlay } from '../support/SupportDialog';
 import { SupportWelcome } from '../support/SupportWelcome';
+import { WhatsNew } from './WhatsNew';
 
 // Contain rendering failures to the current screen so navigation remains available.
 class ScreenBoundary extends Component<
@@ -107,6 +108,8 @@ function Shell() {
     const { state, refresh, logout } = useSession();
     const location = useLocation();
     const content = useRef<HTMLDivElement>(null);
+    const [supportFinished, setSupportFinished] = useState(false);
+    const finishSupportWelcome = useCallback(() => setSupportFinished(true), []);
 
     // New pages start at the top; refreshing data does not move the current page.
     useEffect(() => {
@@ -210,7 +213,8 @@ function Shell() {
             </Footer>
             <SupportOverlay />
             <BoulderBro />
-            <SupportWelcome enabled={!initial} />
+            <SupportWelcome enabled={!initial} onFinished={finishSupportWelcome} />
+            {state.status === 'ready' && supportFinished && <WhatsNew key={state.auth.user_id} userId={state.auth.user_id} />}
         </ThemeProvider>
     );
 }
