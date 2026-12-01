@@ -1,11 +1,12 @@
 import { durationString } from '../common/functions';
 import { rankedScores } from '../ui/Leaderboard';
 import { VerificationState, type SnifferState } from './sniffer';
-import type { GameOverlayTone } from '../ui/desktop-state';
+import type { GameOverlayPlacement, GameOverlayTone } from '../ui/desktop-state';
 
 export interface GameOverlayLine {
     text: string;
     tone: GameOverlayTone;
+    placement: GameOverlayPlacement;
 }
 
 // Colour the live line with the same verification result shown on the Sniffer page.
@@ -40,12 +41,12 @@ export function gameOverlayLine(state: SnifferState, userId: number): GameOverla
             ? `${notes.TotalNotesHit}/${notes.TotalNotes} (${Number(notes.Accuracy).toFixed(2)}%)` +
               ` · Streak ${notes.CurrentHitStreak}/${notes.HighestHitStreak} · ${time}`
             : time;
-        return { text: text + suffix, tone: verificationTones[state.verification] };
+        return { text: text + suffix, tone: verificationTones[state.verification], placement: 'song' };
     }
 
     // In the song list, summarise the leaderboard that the Sniffer already downloaded.
     if (!songBrowserStage.test(gameStage)) return null;
-    return { text: leaderboardSummary(state, userId) + suffix, tone: 'info' };
+    return { text: leaderboardSummary(state, userId) + suffix, tone: 'info', placement: 'browse' };
 }
 
 // Describe the selected arrangement's leaderboard and this account's place on it.

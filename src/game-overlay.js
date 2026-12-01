@@ -18,11 +18,19 @@ function sanitizeOverlayState(state) {
     if (!state || typeof state !== 'object' || typeof state.text !== 'string') return null;
     if (!TONES.includes(state.tone)) return null;
 
+    const placement = state.placement === 'song' || state.placement === 'browse' ? state.placement : undefined;
     return {
         text: state.text.slice(0, MAX_TEXT_LENGTH),
+        ...(placement && { placement }),
         tone: state.tone,
         size: overlayAppearance(state).size,
     };
+}
+
+function savedPosition(value) {
+    const x = value?.x;
+    const y = value?.y;
+    return Number.isSafeInteger(x) && x >= 0 && Number.isSafeInteger(y) && y >= 0 ? { x, y } : null;
 }
 
 // Start in the top-right corner and clamp any dragged position to the game's client area.
@@ -68,7 +76,7 @@ function settingsBounds(anchor, area) {
 // Create the window lazily and keep the latest line so a slow page load still shows it.
 function createGameOverlay({
     BrowserWindow, getGameBounds, getCursorPoint, getWorkArea, readAppearance, writeAppearance,
-    preload, webPreferences, indexFile,
+    readPositions, writePosition, preload, webPreferences, indexFile,
 }) {
     let overlay = null;
     let settings = null;
@@ -78,7 +86,7 @@ function createGameOverlay({
     let sentState = null;
     let placedBounds = null;
     let contentSize = null;
-    let position = null;
+    let positions = {};
     let dragStart = null;
     let keepOnTopTimer = null;
     let trackingTimer = null;
@@ -122,21 +130,21 @@ function createGameOverlay({
         overlay.setMenuBarVisibility(false);
 
         overlay.on('closed', () => {
+            finishDrag();
             closeSettings();
             stopTimers();
             overlay = null;
             placedBounds = null;
             sentState = null;
             contentSize = null;
-            dragStart = null;
         });
         placedBounds = bounds;
         overlay.loadFile(indexFile, { hash: '/overlay' });
     }
 
     function hide() {
+        finishDrag();
         closeSettings();
-        dragStart = null;
         if (!overlay || overlay.isDestroyed()) return;
         if (sentState) {
             overlay.webContents.send('game-overlay-state', null);
@@ -151,7 +159,7 @@ function createGameOverlay({
             return;
         }
 
-        const bounds = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, position);
+        const bounds = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, positions[latest.placement ?? 'browse']);
         if (!overlay || overlay.isDestroyed()) open(bounds);
 
         if (Object.keys(bounds).some(key => bounds[key] !== placedBounds[key])) {
@@ -189,7 +197,14 @@ function createGameOverlay({
             return;
         }
 
-        appearance ??= overlayAppearance({ size: line.size, ...readAppearance?.() });
+        if (!appearance) {
+            appearance = overlayAppearance({ size: line.size, ...readAppearance?.() });
+            if (readPositions) {
+                const saved = readPositions();
+                positions = { browse: savedPosition(saved?.browse), song: savedPosition(saved?.song) };
+            }
+        }
+        if (latest?.placement !== line.placement) finishDrag();
         latest = { ...line, size: appearance.size };
         if (appearance.font !== 'Arial') latest.font = appearance.font;
         if (appearance.background !== 'transparent') latest.background = appearance.background;
@@ -205,6 +220,7 @@ function createGameOverlay({
 
     // Close the overlay with the main window so it cannot keep the app running.
     function destroy() {
+        finishDrag();
         closeSettings();
         stopTimers();
         latest = null;
@@ -228,16 +244,35 @@ function createGameOverlay({
         syncPlacement();
     }
 
+    // Commit the drag once, including when a song transition or hidden window interrupts it.
+    function finishDrag() {
+        const drag = dragStart;
+        dragStart = null;
+        if (!drag?.moved || !writePosition) return;
+        try {
+            writePosition(drag.placement, positions[drag.placement]);
+        } catch (error) {
+            console.error('Could not save the overlay position:', error);
+        }
+    }
+
     function drag(sender, action) {
         if (!latest || !owns(sender) || !overlay.isVisible()) return;
         if (action === 'end') {
-            dragStart = null;
+            finishDrag();
             return;
         }
 
         const cursor = getCursorPoint();
         if (action === 'start') {
-            dragStart = { cursor, x: cursor.x - placedBounds.x, y: cursor.y - placedBounds.y };
+            finishDrag();
+            dragStart = {
+                cursor,
+                x: cursor.x - placedBounds.x,
+                y: cursor.y - placedBounds.y,
+                placement: latest.placement ?? 'browse',
+                moved: false,
+            };
             return;
         }
         if (action !== 'move' || !dragStart) return;
@@ -246,9 +281,11 @@ function createGameOverlay({
         const gameBounds = getGameBounds();
         if (!gameBounds) return;
         dragStart.cursor = cursor;
-        position = { x: cursor.x - dragStart.x - gameBounds.x, y: cursor.y - dragStart.y - gameBounds.y };
+        const { placement } = dragStart;
+        positions[placement] = { x: cursor.x - dragStart.x - gameBounds.x, y: cursor.y - dragStart.y - gameBounds.y };
         const bounds = syncPlacement(gameBounds);
-        position = { x: bounds.x - gameBounds.x, y: bounds.y - gameBounds.y };
+        positions[placement] = { x: bounds.x - gameBounds.x, y: bounds.y - gameBounds.y };
+        dragStart.moved = true;
     }
 
     function closeSettings() {
@@ -262,7 +299,7 @@ function createGameOverlay({
             return;
         }
 
-        dragStart = null;
+        finishDrag();
         settingsPlacement = settingsBounds(placedBounds, getWorkArea(placedBounds));
         const popup = new BrowserWindow({
             ...settingsPlacement,

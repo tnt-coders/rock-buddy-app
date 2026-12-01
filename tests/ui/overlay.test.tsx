@@ -51,7 +51,7 @@ function liveState(verification: VerificationState): SnifferState {
 
 test('the live line mirrors the live feed and is coloured by verification', () => {
     assert.deepEqual(gameOverlayLine(liveState(VerificationState.Verified), me), {
-        text: '390/390 (100.00%) · Streak 390/390 · 01:40/03:00', tone: 'verified',
+        text: '390/390 (100.00%) · Streak 390/390 · 01:40/03:00', tone: 'verified', placement: 'song',
     });
     assert.equal(gameOverlayLine(liveState(VerificationState.MaybeVerified), me)?.tone, 'maybe-verified');
     assert.equal(gameOverlayLine(liveState(VerificationState.Unverified), me)?.tone, 'unverified');
@@ -114,11 +114,13 @@ test('the overlay hides stale song data outside the song browser and gameplay', 
         assert.equal(gameOverlayLine(menuState({ gameStage }), me), null, gameStage);
         assert.equal(gameOverlayLine({ ...liveState(VerificationState.Verified), gameStage }, me), null, gameStage);
     }
-    assert.equal(gameOverlayLine(menuState({ gameStage: 'sa_songlist' }), me)?.tone, 'info');
+    assert.equal(gameOverlayLine(menuState({ gameStage: 'sa_songlist' }), me)?.placement, 'browse');
 
     const paused = liveState(VerificationState.MaybeVerified);
     for (const gameStage of ['learnasong_pause', 'scoreattack_pause', 'riffrepeater_pause', 'mixermenu']) {
-        assert.equal(gameOverlayLine({ ...paused, gameStage }, me)?.tone, 'maybe-verified', gameStage);
+        const line = gameOverlayLine({ ...paused, gameStage }, me);
+        assert.equal(line?.tone, 'maybe-verified', gameStage);
+        assert.equal(line?.placement, 'song', gameStage);
     }
 });
 

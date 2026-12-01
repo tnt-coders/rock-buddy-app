@@ -290,3 +290,51 @@ test('the popup saves appearance for the visible overlay and preserves verificat
     assert.deepEqual(gameOverlay.current(readout.webContents), { text: 'Another song', tone: 'info', ...saved });
     gameOverlay.destroy();
 });
+
+
+test('browse and live positions save separately and restore across app restarts', () => {
+    const saved = {};
+    const browse = { text: 'Lead', tone: 'info', placement: 'browse', size: 'medium' };
+    const song = { text: 'Live', tone: 'verified', placement: 'song', size: 'medium' };
+
+    function launch() {
+        const electron = fakeElectron();
+        const gameOverlay = overlay({
+            ...electron,
+            readPositions: () => saved,
+            writePosition: (placement, position) => { saved[placement] = position; },
+        });
+        gameOverlay.update(browse);
+        const [win] = electron.windows;
+        gameOverlay.measure(win.webContents, readoutSize);
+        return { electron, gameOverlay, win };
+    }
+
+    function moveTo({ electron, gameOverlay, win }, position) {
+        Object.assign(electron.cursor, { x: win.bounds.x + 10, y: win.bounds.y + 5 });
+        gameOverlay.drag(win.webContents, 'start');
+        Object.assign(electron.cursor, { x: gameBounds.x + position.x + 10, y: gameBounds.y + position.y + 5 });
+        gameOverlay.drag(win.webContents, 'move');
+    }
+
+    const browsePosition = { x: 30, y: 40 };
+    const songPosition = { x: 100, y: 125 };
+    const first = launch();
+    moveTo(first, browsePosition);
+    first.gameOverlay.drag(first.win.webContents, 'end');
+    first.gameOverlay.update(song);
+    assert.deepEqual(first.win.bounds, overlayBounds(gameBounds, readoutSize));
+
+    moveTo(first, songPosition);
+    // A song exit during a drag must save it to the live slot, before restoring the browsing slot.
+    first.gameOverlay.update(browse);
+    assert.deepEqual(first.win.bounds, overlayBounds(gameBounds, readoutSize, browsePosition));
+    assert.deepEqual(saved, { browse: browsePosition, song: songPosition });
+    first.gameOverlay.destroy();
+
+    const restarted = launch();
+    assert.deepEqual(restarted.win.bounds, overlayBounds(gameBounds, readoutSize, browsePosition));
+    restarted.gameOverlay.update(song);
+    assert.deepEqual(restarted.win.bounds, overlayBounds(gameBounds, readoutSize, songPosition));
+    restarted.gameOverlay.destroy();
+});

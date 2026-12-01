@@ -12,6 +12,7 @@ export interface ConnectionState {
 
 // One line of text mirrored into the in-game overlay window.
 export type GameOverlayTone = 'verified' | 'maybe-verified' | 'unverified' | 'ineligible' | 'info';
+export type GameOverlayPlacement = 'browse' | 'song';
 export type GameOverlaySize = 'small' | 'medium' | 'large';
 
 export interface GameOverlayAppearance {
@@ -23,6 +24,7 @@ export interface GameOverlayAppearance {
 export interface GameOverlayState {
     text: string;
     tone: GameOverlayTone;
+    placement?: GameOverlayPlacement;
     size: GameOverlaySize;
     font?: string;
     background?: string;

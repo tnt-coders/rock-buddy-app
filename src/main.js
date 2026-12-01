@@ -790,24 +790,34 @@ function createWindow() {
         const userId = store.get('auth_data')?.user_id;
         return /^\d+$/.test(String(userId)) ? `user_data.${userId}.game_overlay_` : null;
     };
-    let appearanceKey = null;
+    let overlayPreferenceKey = null;
     const gameOverlay = createGameOverlay({
         BrowserWindow,
         getGameBounds: createRocksmithWindowBounds(screen),
         getCursorPoint: () => screen.getCursorScreenPoint(),
         getWorkArea: bounds => screen.getDisplayMatching(bounds).workArea,
         readAppearance: () => {
-            appearanceKey = overlaySettingsKey();
-            if (!appearanceKey) return {};
+            overlayPreferenceKey = overlaySettingsKey();
+            if (!overlayPreferenceKey) return {};
             return {
-                font: store.get(appearanceKey + 'font'),
-                size: store.get(appearanceKey + 'size'),
-                background: store.get(appearanceKey + 'background'),
+                font: store.get(overlayPreferenceKey + 'font'),
+                size: store.get(overlayPreferenceKey + 'size'),
+                background: store.get(overlayPreferenceKey + 'background'),
             };
+        },
+        readPositions: () => {
+            if (!overlayPreferenceKey) return null;
+            return {
+                browse: store.get(overlayPreferenceKey + 'position_browse'),
+                song: store.get(overlayPreferenceKey + 'position_song'),
+            };
+        },
+        writePosition: (placement, position) => {
+            if (overlayPreferenceKey) store.set(overlayPreferenceKey + 'position_' + placement, position);
         },
         writeAppearance: appearance => {
             const key = overlaySettingsKey();
-            if (!key || key !== appearanceKey) throw new Error('The overlay account changed.');
+            if (!key || key !== overlayPreferenceKey) throw new Error('The overlay account changed.');
             store.set({
                 [key + 'font']: appearance.font,
                 [key + 'size']: appearance.size,
