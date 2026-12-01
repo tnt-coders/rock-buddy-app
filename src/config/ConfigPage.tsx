@@ -16,7 +16,6 @@ const defaults = {
     rocksniffer_host: '127.0.0.1',
     rocksniffer_port: 9002,
     game_overlay: false,
-    game_overlay_size: 'medium',
     addons_enabled: false,
     addons_host: 'localhost',
     addons_port: 9001,
@@ -369,23 +368,6 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
                 <p className="config-note">
                     Rocksmith must run in windowed or borderless mode for the overlay to appear. Right-click the overlay to change its appearance.
                 </p>
-                <div className="config-row">
-                    <label>
-                        <strong>Text size:</strong>{' '}
-                        <select
-                            className="config-choice"
-                            value={settings.game_overlay_size}
-                            disabled={!settings.game_overlay}
-                            onChange={(event) => change('game_overlay_size', event.target.value)}
-                        >
-                            {Object.entries({ small: 'Small', medium: 'Medium', large: 'Large' }).map(
-                                ([key, name]) => (
-                                    <option key={key} value={key}>{name}</option>
-                                ),
-                            )}
-                        </select>
-                    </label>
-                </div>
                 <hr />
                 <div className="config-row config-section-heading">
                     <h2>Addons</h2>
