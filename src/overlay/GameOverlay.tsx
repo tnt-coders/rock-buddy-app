@@ -36,7 +36,7 @@ export function GameOverlay() {
         const labelWidth = label.current.getBoundingClientRect().width;
         const textWidth = text.current.getBoundingClientRect().width;
         window.api.measureGameOverlay({ width: panel.width - labelWidth + textWidth, height: panel.height });
-    }, [state?.text, state?.size]);
+    }, [state?.text, state?.size, state?.font]);
 
     function startDrag(event: PointerEvent<HTMLDivElement>) {
         if (event.button !== 0 || pointer.current !== null) return;
@@ -63,6 +63,12 @@ export function GameOverlay() {
         <div
             ref={frame}
             className={`game-overlay-frame ${state.tone} ${state.size}`}
+            data-font={state.font}
+            data-background={state.background}
+            onContextMenu={event => {
+                event.preventDefault();
+                window.api.openGameOverlaySettings();
+            }}
             onPointerDown={startDrag}
             onPointerMove={moveDrag}
             onPointerUp={finishDrag}

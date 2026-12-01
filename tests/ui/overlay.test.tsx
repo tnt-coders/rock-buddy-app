@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { gameOverlayLine } from '../../src/sniffer/overlay';
 import { VerificationState, type SnifferState } from '../../src/sniffer/sniffer';
 import { GameOverlay } from '../../src/overlay/GameOverlay';
+import { OverlaySettings } from '../../src/overlay/OverlaySettings';
 import type { Score } from '../../src/common/types';
 import type { GameOverlayState } from '../../src/ui/desktop-state';
 
@@ -212,4 +213,27 @@ test('the overlay captures the primary pointer and ends a cancelled drag', async
     dispatch('pointermove', 3);
     assert.equal(captured, 3);
     assert.deepEqual(actions, ['start', 'move', 'end']);
+});
+
+
+test('overlay settings save the selected background and close with Done', async () => {
+    const initial = { font: 'Arial', size: 'medium' as const, background: 'transparent' };
+    const requests: unknown[] = [];
+    let closed = false;
+    window.api = {
+        gameOverlaySettings: async (action: string, patch: object) => {
+            requests.push([action, patch]);
+            return { ...initial, ...patch };
+        },
+        closeGameOverlaySettings: async () => { closed = true; },
+    } as unknown as typeof window.api;
+
+    const view = render(<OverlaySettings />);
+    const background = await view.findByLabelText('Background') as HTMLSelectElement;
+    assert.equal(background.value, 'transparent');
+    await act(async () => fireEvent.change(background, { target: { value: 'opaque' } }));
+    assert.equal(background.value, 'opaque');
+    assert.deepEqual(requests, [['read', undefined], ['save', { background: 'opaque' }]]);
+    fireEvent.click(view.getByRole('button', { name: 'Done' }));
+    assert.equal(closed, true);
 });

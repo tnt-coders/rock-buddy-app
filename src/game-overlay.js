@@ -1,7 +1,7 @@
 // Small window that shows one line of gameplay status over Rocksmith.
 // It only draws over Rocksmith in windowed or borderless mode; exclusive fullscreen hides it.
 
-const SIZES = ['small', 'medium', 'large'];
+const { overlayAppearance } = require('./overlay/appearance');
 const TONES = ['verified', 'maybe-verified', 'unverified', 'ineligible', 'info'];
 const MAX_TEXT_LENGTH = 200;
 
@@ -21,7 +21,7 @@ function sanitizeOverlayState(state) {
     return {
         text: state.text.slice(0, MAX_TEXT_LENGTH),
         tone: state.tone,
-        size: SIZES.includes(state.size) ? state.size : 'medium',
+        size: overlayAppearance(state).size,
     };
 }
 
@@ -43,9 +43,37 @@ function overlayBounds(gameBounds, size, position) {
     };
 }
 
+// Prefer an adjacent side with room for the entire popup, then clamp on the other axis.
+function settingsBounds(anchor, area) {
+    const width = Math.min(256, area.width);
+    const height = Math.min(264, area.height);
+    const right = area.x + area.width;
+    const bottom = area.y + area.height;
+    const gap = 8;
+    const placements = [
+        { x: anchor.x + anchor.width + gap, y: anchor.y, fits: anchor.x + anchor.width + gap + width <= right },
+        { x: anchor.x - width - gap, y: anchor.y, fits: anchor.x - width - gap >= area.x },
+        { x: anchor.x, y: anchor.y + anchor.height + gap, fits: anchor.y + anchor.height + gap + height <= bottom },
+        { x: anchor.x, y: anchor.y - height - gap, fits: anchor.y - height - gap >= area.y },
+    ];
+    const preferred = placements.find(place => place.fits) ?? placements[0];
+    return {
+        x: Math.max(area.x, Math.min(right - width, preferred.x)),
+        y: Math.max(area.y, Math.min(bottom - height, preferred.y)),
+        width,
+        height,
+    };
+}
+
 // Create the window lazily and keep the latest line so a slow page load still shows it.
-function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, preload, webPreferences, indexFile }) {
+function createGameOverlay({
+    BrowserWindow, getGameBounds, getCursorPoint, getWorkArea, readAppearance, writeAppearance,
+    preload, webPreferences, indexFile,
+}) {
     let overlay = null;
+    let settings = null;
+    let settingsPlacement = null;
+    let appearance = null;
     let latest = null;
     let sentState = null;
     let placedBounds = null;
@@ -94,6 +122,7 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
         overlay.setMenuBarVisibility(false);
 
         overlay.on('closed', () => {
+            closeSettings();
             stopTimers();
             overlay = null;
             placedBounds = null;
@@ -106,6 +135,7 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
     }
 
     function hide() {
+        closeSettings();
         dragStart = null;
         if (!overlay || overlay.isDestroyed()) return;
         if (sentState) {
@@ -129,6 +159,13 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
             placedBounds = bounds;
         }
 
+        if (settings && !settings.isDestroyed()) {
+            const desired = settingsBounds(bounds, getWorkArea(bounds));
+            if (Object.keys(desired).some(key => desired[key] !== settingsPlacement[key])) {
+                settings.setBounds(desired);
+                settingsPlacement = desired;
+            }
+        }
         if (latest !== sentState) {
             overlay.webContents.send('game-overlay-state', latest);
             sentState = latest;
@@ -142,13 +179,20 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
 
     // Keep tracking while a game line exists, even when its text stays the same.
     function update(state) {
-        latest = sanitizeOverlayState(state);
+        const line = sanitizeOverlayState(state);
 
-        if (!latest) {
+        if (!line) {
+            latest = null;
+            appearance = null;
             stopTimers();
             hide();
             return;
         }
+
+        appearance ??= overlayAppearance({ size: line.size, ...readAppearance?.() });
+        latest = { ...line, size: appearance.size };
+        if (appearance.font !== 'Arial') latest.font = appearance.font;
+        if (appearance.background !== 'transparent') latest.background = appearance.background;
 
         syncPlacement();
         if (!trackingTimer) {
@@ -161,6 +205,7 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
 
     // Close the overlay with the main window so it cannot keep the app running.
     function destroy() {
+        closeSettings();
         stopTimers();
         latest = null;
         if (overlay && !overlay.isDestroyed()) overlay.destroy();
@@ -206,12 +251,67 @@ function createGameOverlay({ BrowserWindow, getGameBounds, getCursorPoint, prelo
         position = { x: bounds.x - gameBounds.x, y: bounds.y - gameBounds.y };
     }
 
+    function closeSettings() {
+        if (settings && !settings.isDestroyed()) settings.destroy();
+    }
+
+    function openSettings(sender) {
+        if (!owns(sender) || !overlay.isVisible()) return;
+        if (settings && !settings.isDestroyed()) {
+            settings.focus();
+            return;
+        }
+
+        dragStart = null;
+        settingsPlacement = settingsBounds(placedBounds, getWorkArea(placedBounds));
+        const popup = new BrowserWindow({
+            ...settingsPlacement,
+            show: false,
+            frame: false,
+            transparent: true,
+            backgroundColor: '#00000000',
+            resizable: false,
+            movable: false,
+            minimizable: false,
+            maximizable: false,
+            fullscreenable: false,
+            skipTaskbar: true,
+            alwaysOnTop: true,
+            webPreferences: { preload, ...webPreferences },
+        });
+        settings = popup;
+        popup.setAlwaysOnTop(true, 'screen-saver');
+        popup.setMenuBarVisibility(false);
+        popup.on('closed', () => {
+            settings = null;
+            settingsPlacement = null;
+        });
+        popup.once('ready-to-show', () => popup.show());
+        popup.loadFile(indexFile, { hash: '/overlay/settings' });
+    }
+
+    // Only the dedicated settings window may read and write the account's overlay preferences.
+    function settingsRequest(sender, action, patch) {
+        if (!settings || settings.isDestroyed() || sender !== settings.webContents || !appearance) return null;
+        if (action === 'close') {
+            closeSettings();
+            return null;
+        }
+        if (action === 'save') {
+            const updated = overlayAppearance(patch, appearance);
+            writeAppearance(updated);
+            appearance = updated;
+            update(latest);
+        }
+        return appearance;
+    }
+
     // Let a newly loaded overlay recover the line after it subscribes.
     function current(sender) {
         return owns(sender) ? latest : null;
     }
 
-    return { update, destroy, current, measure, drag };
+    return { update, destroy, current, measure, drag, openSettings, settingsRequest };
 }
 
-module.exports = { createGameOverlay, sanitizeOverlayState, overlayBounds, OVERLAY_SIZE };
+module.exports = { createGameOverlay, sanitizeOverlayState, overlayBounds, settingsBounds, OVERLAY_SIZE };

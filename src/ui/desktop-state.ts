@@ -14,8 +14,16 @@ export interface ConnectionState {
 export type GameOverlayTone = 'verified' | 'maybe-verified' | 'unverified' | 'ineligible' | 'info';
 export type GameOverlaySize = 'small' | 'medium' | 'large';
 
+export interface GameOverlayAppearance {
+    font: string;
+    size: GameOverlaySize;
+    background: string;
+}
+
 export interface GameOverlayState {
     text: string;
     tone: GameOverlayTone;
     size: GameOverlaySize;
+    font?: string;
+    background?: string;
 }

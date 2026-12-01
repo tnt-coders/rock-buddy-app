@@ -1,4 +1,4 @@
-import type { ConnectionState, DesktopUpdateState, GameOverlayState } from './ui/desktop-state';
+import type { ConnectionState, DesktopUpdateState, GameOverlayAppearance, GameOverlayState } from './ui/desktop-state';
 
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -38,6 +38,10 @@ export const API = {
     getGameOverlayState: async (): Promise<GameOverlayState | null> => ipcRenderer.invoke('get-game-overlay-state'),
     measureGameOverlay: (size: { width: number; height: number }) => ipcRenderer.send('game-overlay-size', size),
     dragGameOverlay: (action: 'start' | 'move' | 'end') => ipcRenderer.send('game-overlay-drag', action),
+    openGameOverlaySettings: () => ipcRenderer.send('open-game-overlay-settings'),
+    gameOverlaySettings: (action: 'read' | 'save', patch?: Partial<GameOverlayAppearance>): Promise<GameOverlayAppearance | null> =>
+        ipcRenderer.invoke('game-overlay-settings', action, patch),
+    closeGameOverlaySettings: () => ipcRenderer.invoke('game-overlay-settings', 'close'),
 
     // Manage the local reader and the beta tester snort preference.
     getRocksnifferPath: () => ipcRenderer.invoke('get-rocksniffer-path'),

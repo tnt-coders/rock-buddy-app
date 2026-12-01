@@ -367,7 +367,7 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
                 </div>
                 {checkbox('game_overlay', 'Show live feed and leaderboard place over Rocksmith')}
                 <p className="config-note">
-                    Rocksmith must run in windowed or borderless mode for the overlay to appear.
+                    Rocksmith must run in windowed or borderless mode for the overlay to appear. Right-click the overlay to change its appearance.
                 </p>
                 <div className="config-row">
                     <label>

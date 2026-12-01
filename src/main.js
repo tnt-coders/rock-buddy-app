@@ -786,10 +786,34 @@ function createWindow() {
 
     // Optional in-game overlay; only this window's gameplay engine may update it.
     const mainContents = win.webContents;
+    const overlaySettingsKey = () => {
+        const userId = store.get('auth_data')?.user_id;
+        return /^\d+$/.test(String(userId)) ? `user_data.${userId}.game_overlay_` : null;
+    };
+    let appearanceKey = null;
     const gameOverlay = createGameOverlay({
         BrowserWindow,
         getGameBounds: createRocksmithWindowBounds(screen),
         getCursorPoint: () => screen.getCursorScreenPoint(),
+        getWorkArea: bounds => screen.getDisplayMatching(bounds).workArea,
+        readAppearance: () => {
+            appearanceKey = overlaySettingsKey();
+            if (!appearanceKey) return {};
+            return {
+                font: store.get(appearanceKey + 'font'),
+                size: store.get(appearanceKey + 'size'),
+                background: store.get(appearanceKey + 'background'),
+            };
+        },
+        writeAppearance: appearance => {
+            const key = overlaySettingsKey();
+            if (!key || key !== appearanceKey) throw new Error('The overlay account changed.');
+            store.set({
+                [key + 'font']: appearance.font,
+                [key + 'size']: appearance.size,
+                [key + 'background']: appearance.background,
+            });
+        },
         preload: path.join(__dirname, '..', 'dist', 'preload.js'),
         webPreferences: backend.webPreferences,
         indexFile: 'src/index.html',
@@ -800,6 +824,8 @@ function createWindow() {
     ipcMain.handle('get-game-overlay-state', (event) => gameOverlay.current(event.sender));
     ipcMain.on('game-overlay-size', (event, size) => gameOverlay.measure(event.sender, size));
     ipcMain.on('game-overlay-drag', (event, action) => gameOverlay.drag(event.sender, action));
+    ipcMain.on('open-game-overlay-settings', event => gameOverlay.openSettings(event.sender));
+    ipcMain.handle('game-overlay-settings', (event, action, patch) => gameOverlay.settingsRequest(event.sender, action, patch));
 
     // A reload or renderer crash skips React cleanup, so clear the line the old page left behind.
     mainContents.on('did-start-loading', () => gameOverlay.update(null));

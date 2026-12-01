@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createGameOverlay, sanitizeOverlayState, overlayBounds, OVERLAY_SIZE } = require('../src/game-overlay');
+const { createGameOverlay, sanitizeOverlayState, overlayBounds, settingsBounds, OVERLAY_SIZE } = require('../src/game-overlay');
 
 const gameBounds = { x: -1000, y: 190, width: 940, height: 720 };
 const readoutSize = { width: 180, height: 24 };
@@ -28,6 +28,7 @@ function fakeElectron() {
         setIgnoreMouseEvents(flag) { this.clickThrough = flag; }
         setMenuBarVisibility() {}
         on(event, handler) { this.handlers[event] = handler; }
+        once(event, handler) { this.on(event, handler); }
         loadFile(file, options) { this.loaded = [file, options]; }
         setBounds(bounds) { this.bounds = bounds; }
         isDestroyed() { return this.destroyed; }
@@ -35,7 +36,10 @@ function fakeElectron() {
         showInactive() { this.visible = true; this.shownInactive = true; }
         show() { this.visible = true; }
         hide() { this.visible = false; }
-        destroy() { this.destroyed = true; }
+        destroy() {
+            this.destroyed = true;
+            this.handlers.closed?.();
+        }
     }
     const cursor = { x: 0, y: 0 };
     return { BrowserWindow, getGameBounds: () => gameBounds, getCursorPoint: () => ({ ...cursor }), cursor, windows };
@@ -235,5 +239,54 @@ test('dragging clamps the whole readout and preserves its position when the game
     assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
     gameOverlay.update({ ...line, text: 'New line' });
     assert.deepEqual(win.bounds, { x: target.x + 8, y: target.y + target.height - readoutSize.height - 8, ...readoutSize });
+    gameOverlay.destroy();
+});
+
+
+test('settings open next to the readout and stay within the display work area', () => {
+    const area = { x: -1000, y: 40, width: 940, height: 720 };
+    const anchor = { x: -235, y: 720, width: 155, height: 24 };
+    const bounds = settingsBounds(anchor, area);
+    assert.equal(bounds.x + bounds.width, anchor.x - 8);
+    assert.equal(bounds.y + bounds.height, area.y + area.height);
+
+    const smallArea = { x: 0, y: 10, width: 160, height: 150 };
+    assert.deepEqual(settingsBounds(smallArea, smallArea), smallArea);
+});
+
+test('the popup saves appearance for the visible overlay and preserves verification colors', () => {
+    const electron = fakeElectron();
+    let saved = { size: 'small', background: 'transparent', font: 'Arial' };
+    const gameOverlay = overlay({
+        ...electron,
+        getWorkArea: () => gameBounds,
+        readAppearance: () => saved,
+        writeAppearance: value => { saved = value; },
+    });
+    gameOverlay.update({ text: 'Live', tone: 'verified', size: 'small' });
+    const [readout] = electron.windows;
+    gameOverlay.openSettings(readout.webContents);
+    assert.equal(electron.windows.length, 1);
+    gameOverlay.measure(readout.webContents, readoutSize);
+    gameOverlay.openSettings({});
+    assert.equal(electron.windows.length, 1);
+    gameOverlay.openSettings(readout.webContents);
+    const popup = electron.windows[1];
+    popup.handlers['ready-to-show']();
+    assert.equal(popup.visible, true);
+    assert.deepEqual(popup.loaded, ['src/index.html', { hash: '/overlay/settings' }]);
+    assert.equal(gameOverlay.settingsRequest(readout.webContents, 'save', { size: 'large' }), null);
+    assert.deepEqual(gameOverlay.settingsRequest(popup.webContents, 'read'), saved);
+    gameOverlay.settingsRequest(popup.webContents, 'save', {
+        font: 'Consolas', size: 'large', background: 'opaque', tone: 'unverified',
+    });
+    assert.deepEqual(saved, { font: 'Consolas', size: 'large', background: 'opaque' });
+    gameOverlay.update({ text: 'New line', tone: 'verified', size: 'small' });
+    assert.deepEqual(gameOverlay.current(readout.webContents), { text: 'New line', tone: 'verified', ...saved });
+    gameOverlay.update(null);
+    assert.equal(popup.destroyed, true);
+
+    gameOverlay.update({ text: 'Another song', tone: 'info', size: 'small' });
+    assert.deepEqual(gameOverlay.current(readout.webContents), { text: 'Another song', tone: 'info', ...saved });
     gameOverlay.destroy();
 });
