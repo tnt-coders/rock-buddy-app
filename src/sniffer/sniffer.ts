@@ -22,6 +22,7 @@ export interface SnifferState {
     status: string;
     error: string | null;
     song: SongInfo | null;
+    gameStage: string;
     live: LiveFeed | null;
     paths: string[];
     path: string;
@@ -34,13 +35,29 @@ export interface SnifferState {
     verification: VerificationState;
     verificationMessage: string;
     scoreRevision: number;
-    leaderboard: { message: string; scores: Score[] | null; mode: string };
+    leaderboard: {
+        message: string;
+        scores: Score[] | null;
+        mode: string;
+        selection?: { songId: string; chartHash: string; path: string; difficulty: string };
+    };
 }
 
 // Startup and song selection are normal waiting states, not reader failures.
 class SnifferWaiting extends Error {}
 
 // Track one account's gameplay independently of which React page is visible.
+// Identify one chart file; different charts of the same song can share a song ID.
+function chartKey(data: any): string | null {
+    const song = data?.songDetails;
+    return song ? `${song.songID}|${song.psarcFileHash}` : null;
+}
+
+// Test versions of charts are never synced or recorded.
+function isTestVersion(data: any): boolean {
+    return String(data?.songDetails?.toolkit?.version ?? '').trim() == 'test';
+}
+
 export class Sniffer {
     // Refresh rate in milliseconds
     private static readonly refreshRate: number = 100; // milliseconds
@@ -58,7 +75,7 @@ export class Sniffer {
     private _lastErrorMessage: string = '';
     private _syncErrorDisplayed: boolean = false;
     private _syncActive: boolean = false;
-    private _syncSongId: string | null = null;
+    private _syncChart: string | null = null;
     private _retrySyncAt: number = 0;
 
     // Game mode/path/difficulty combo box data
@@ -114,6 +131,7 @@ export class Sniffer {
         status: 'Waiting...',
         error: null,
         song: null,
+        gameStage: '',
         live: null,
         paths: [],
         path: 'lead',
@@ -438,17 +456,23 @@ export class Sniffer {
 
     // Show live counters and retain the completed run after returning to the song menu.
     private updateLiveFeed(data: any): void {
+        const stage = data.memoryReadout.gameStage;
+        const gameStage = typeof stage === 'string' ? stage.trim().toLowerCase() : '';
         // Keep the final run visible when the player returns to the song menu.
         if (!approxEqual(data.memoryReadout.songTimer, 0)) {
             this.publish({
+                gameStage,
                 live: {
                     ...data.memoryReadout,
                     songLength: data.songDetails.songLength,
                     active: true,
                 },
             });
-        } else if (this.state.live?.active) {
-            this.publish({ live: { ...this.state.live, active: false } });
+        } else {
+            const live = this.state.live;
+            if (live?.active || gameStage !== this.state.gameStage) {
+                this.publish({ gameStage, live: live?.active ? { ...live, active: false } : live });
+            }
         }
     }
 
@@ -926,11 +950,8 @@ export class Sniffer {
         data['mastery'] = rocksnifferData['memoryReadout']['noteData']['Accuracy'] / 100;
         data['total_notes'] = totalNotes;
 
-        let version = rocksnifferData['songDetails']['toolkit']['version'];
-        if (version.trim() == 'test') {
-            // Test versions of songs are not supported
-            return;
-        }
+        // Test versions of songs are not supported
+        if (isTestVersion(rocksnifferData)) return;
 
         logMessage('RECORDING SCORE');
         logMessage(data);
@@ -945,7 +966,7 @@ export class Sniffer {
             });
 
             if ('error' in response) {
-                window.api.error(
+                if (response.code !== 'UPDATE_REQUIRED') window.api.error(
                     response.connectionError
                         ? 'Your verified score could not be uploaded. It will not be retried automatically. Reconnect before playing another song.'
                         : response['error'],
@@ -964,8 +985,10 @@ export class Sniffer {
         const previousData = this._previousRocksnifferData;
         const newProfileDataAvailable = await this._rocksmith.newProfileDataAvailable();
 
-        if (rocksnifferData['songDetails']['songID'] !== this._syncSongId) {
-            this._syncSongId = rocksnifferData['songDetails']['songID'];
+        // Reset sync state for a new chart, including a new chart file for the same song ID.
+        const chart = chartKey(rocksnifferData);
+        if (chart !== this._syncChart) {
+            this._syncChart = chart;
 
             // Hide the new version alert icon until after snorting is completed
             this.publish({ newVersion: false });
@@ -1003,10 +1026,12 @@ export class Sniffer {
             this._snort = true;
         }
 
-        // If the game has just been saved snort to keep things in sync
+        // If the game has just been saved snort to keep things in sync.
+        // Test versions never read the save, so a new save would otherwise queue a snort every refresh.
         if (
             newProfileDataAvailable &&
-            rocksnifferData['memoryReadout']['gameStage'] !== 'MainMenu'
+            rocksnifferData['memoryReadout']['gameStage'] !== 'MainMenu' &&
+            !isTestVersion(rocksnifferData)
         ) {
             this._snort = true;
         }
@@ -1028,6 +1053,26 @@ export class Sniffer {
 
     // Import only the detected song's saved history, then refresh its leaderboard.
     private async snort(rocksnifferData: any) {
+        // Nonstop Play snorts the previous song after the next one is selected. That sync must not
+        // change the sync state or leaderboard of the newly selected chart.
+        const selected = chartKey(rocksnifferData) === this._syncChart;
+
+        // Test versions are never synced; mark them done so the refresh loop does not retry every tick.
+        if (isTestVersion(rocksnifferData)) {
+            if (!selected) return;
+
+            this._snorted = true;
+            this._timeSinceLastSnort = 0;
+            this.publish({
+                leaderboard: {
+                    message: 'Test versions of songs are not supported.',
+                    scores: null,
+                    mode: this._gameMode,
+                },
+            });
+            return;
+        }
+
         this.publish({
             status: 'Snorting data...',
             leaderboard: { message: '*Snort*', scores: null, mode: this._gameMode },
@@ -1138,13 +1183,13 @@ export class Sniffer {
         const synced = await this.syncWithServer(snortData);
 
         this._timeSinceLastSnort = 0;
-        this._snorted = synced;
+        if (selected) this._snorted = synced;
         if (!synced) this._snort = true;
 
         // Show the leaderboard
         // A slow response for the previous song must not replace the new song's leaderboard.
-        const currentSong = this._previousRocksnifferData?.songDetails?.songID;
-        if (synced && (!currentSong || currentSong === rocksnifferData.songDetails.songID)) {
+        const currentChart = chartKey(this._previousRocksnifferData);
+        if (synced && selected && (!currentChart || currentChart === chartKey(rocksnifferData))) {
             await this.showLeaderboard(rocksnifferData);
         }
     }
@@ -1154,16 +1199,6 @@ export class Sniffer {
         const host = await window.api.getHost();
 
         logMessage(snortData['version']);
-        if (snortData['version'].trim() == 'test') {
-            this.publish({
-                leaderboard: {
-                    message: 'Test versions of songs are not supported.',
-                    scores: null,
-                    mode: this._gameMode,
-                },
-            });
-            return false;
-        }
 
         const sync_response = await this.send(host + '/api/data/sniffer_sync.php', {
             auth_data: this.auth,
@@ -1175,12 +1210,14 @@ export class Sniffer {
             this._retrySyncAt = Date.now() + Math.max(30000, sync_response.retryAfterMs || 0);
             this.publish({
                 leaderboard: {
-                    message: 'Scores could not be refreshed. Retrying shortly.',
+                    message: sync_response.code === 'UPDATE_REQUIRED'
+                        ? 'Update required to submit scores.'
+                        : 'Scores could not be refreshed. Retrying shortly.',
                     scores: null,
                     mode: this._gameMode,
                 },
             });
-            if (!this._syncErrorDisplayed) {
+            if (!this._syncErrorDisplayed && sync_response.code !== 'UPDATE_REQUIRED') {
                 window.api.error(sync_response['error']);
                 this._syncErrorDisplayed = true;
             }
@@ -1306,6 +1343,7 @@ export class Sniffer {
                 message: scores.error || '',
                 scores: Array.isArray(scores) ? scores : null,
                 mode,
+                selection: { songId: song.songID, chartHash: song.psarcFileHash, path, difficulty },
             },
         });
     }

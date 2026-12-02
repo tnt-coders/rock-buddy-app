@@ -10,11 +10,13 @@ const semver = require('semver');
 const { spawn } = require('child_process');
 const { unzipSync } = require('node:zlib');
 const { resolveRocksmithConfig } = require('./rocksmith-config');
-const { createBackendClient, CONNECTION_MESSAGE } = require('./backend-client');
+const { createBackendClient, CONNECTION_MESSAGE, requiredScoreVersion } = require('./backend-client');
 const { createDesktopUpdates, updatesEnabled } = require('./desktop-updates');
 const { createSupportCheckout } = require('./support-checkout');
 const { isSupportLocation } = require('./support-link');
 const { restoreWindowState, trackWindowState, applyWindowSize } = require('./window-state');
+const { createGameOverlay } = require('./game-overlay');
+const { createRocksmithWindowBounds } = require('./rocksmith-window');
 const { MINIMUM_SIZE } = require('./window-size');
 const { pathToFileURL } = require('node:url');
 let supportCheckout = null;
@@ -39,6 +41,7 @@ if (app.isPackaged) process.chdir(path.dirname(app.getPath('exe')));
 const host = backend.host;
 const backendClient = createBackendClient(host, {
     onState: state => broadcast('connection-state', state),
+    onScoreVersionRequired: version => broadcast('score-version-required', version),
 });
 const isCommunityBeta = packageInfo.rockBuddyBackend === 'beta';
 const betaNotice = 'Rock Buddy Beta — Test scores and account changes stay here and will be discarded after testing.';
@@ -782,6 +785,66 @@ function createWindow() {
 
     win.loadFile('src/index.html');
 
+    // Optional in-game overlay; only this window's gameplay engine may update it.
+    const mainContents = win.webContents;
+    const overlaySettingsKey = () => {
+        const userId = store.get('auth_data')?.user_id;
+        return /^\d+$/.test(String(userId)) ? `user_data.${userId}.game_overlay_` : null;
+    };
+    let overlayPreferenceKey = null;
+    const gameOverlay = createGameOverlay({
+        BrowserWindow,
+        getGameBounds: createRocksmithWindowBounds(screen),
+        getCursorPoint: () => screen.getCursorScreenPoint(),
+        getWorkArea: bounds => screen.getDisplayMatching(bounds).workArea,
+        readAppearance: () => {
+            overlayPreferenceKey = overlaySettingsKey();
+            if (!overlayPreferenceKey) return {};
+            return {
+                font: store.get(overlayPreferenceKey + 'font'),
+                size: store.get(overlayPreferenceKey + 'size'),
+                background: store.get(overlayPreferenceKey + 'background'),
+            };
+        },
+        readPositions: () => {
+            if (!overlayPreferenceKey) return null;
+            return {
+                browse: store.get(overlayPreferenceKey + 'position_browse'),
+                song: store.get(overlayPreferenceKey + 'position_song'),
+            };
+        },
+        writePosition: (placement, position) => {
+            if (overlayPreferenceKey) store.set(overlayPreferenceKey + 'position_' + placement, position);
+        },
+        writeAppearance: appearance => {
+            const key = overlaySettingsKey();
+            if (!key || key !== overlayPreferenceKey) throw new Error('The overlay account changed.');
+            store.set({
+                [key + 'font']: appearance.font,
+                [key + 'size']: appearance.size,
+                [key + 'background']: appearance.background,
+            });
+        },
+        preload: path.join(__dirname, '..', 'dist', 'preload.js'),
+        webPreferences: backend.webPreferences,
+        indexFile: 'src/index.html',
+    });
+    ipcMain.on('game-overlay-update', (event, state) => {
+        if (event.sender === mainContents) gameOverlay.update(state);
+    });
+    ipcMain.handle('get-game-overlay-state', (event) => gameOverlay.current(event.sender));
+    ipcMain.on('game-overlay-size', (event, size) => gameOverlay.measure(event.sender, size));
+    ipcMain.on('game-overlay-drag', (event, action, point) => gameOverlay.drag(event.sender, action, point));
+    ipcMain.on('open-game-overlay-settings', event => gameOverlay.openSettings(event.sender));
+    ipcMain.handle('game-overlay-settings', (event, action, patch) => gameOverlay.settingsRequest(event.sender, action, patch));
+
+    // A reload or renderer crash skips React cleanup, so clear the line the old page left behind.
+    mainContents.on('did-start-loading', () => gameOverlay.update(null));
+    mainContents.on('render-process-gone', () => gameOverlay.update(null));
+
+    // Close the overlay with the main window so it cannot keep the app running.
+    win.on('closed', () => gameOverlay.destroy());
+
     checkForUpdates(win);
 }
 
@@ -798,6 +861,7 @@ ipcMain.handle('get-window-size', event => {
 });
 ipcMain.handle('set-window-size', (event, size) =>
     applyWindowSize(BrowserWindow.fromWebContents(event.sender), size?.width, size?.height));
+ipcMain.handle('get-required-score-version', () => requiredScoreVersion(host, currentVersion));
 ipcMain.handle('get-update-state', () => desktopUpdates?.getState() || { status: 'disabled', message: 'Updates are available in installed Windows builds.' });
 // The changelog uses the same guarded check as the automatic schedule.
 ipcMain.handle('check-desktop-update', () => desktopUpdates?.check() || { status: 'disabled', message: 'Updates are available in installed Windows builds.' });

@@ -1,7 +1,11 @@
+const semver = require('semver');
+
 const CONNECTION_MESSAGE = 'Rock Buddy cannot reach the server. Check your connection and try again.';
 
 // Keep network failures consistent across pages without retrying account or score writes.
-function createBackendClient(host, { fetchImpl = fetch, now = Date.now, onState = () => {} } = {}) {
+function createBackendClient(host, {
+    fetchImpl = fetch, now = Date.now, onState = () => {}, onScoreVersionRequired = () => {},
+} = {}) {
     let retryAt = 0;
     let state = { connected: true, message: '' };
     let pending = 0;
@@ -52,6 +56,9 @@ function createBackendClient(host, { fetchImpl = fetch, now = Date.now, onState 
             // A valid API response restores connectivity even when it reports a rejected request.
             retryAt = 0;
             setConnected(true);
+            if (response.status === 409 && result.code === 'UPDATE_REQUIRED' && semver.valid(result.minimum_version)) {
+                onScoreVersionRequired(result.minimum_version);
+            }
             if (!response.ok && !result.error) return { error: `The server rejected this request (${response.status}).` };
             return result;
         } catch {
@@ -67,4 +74,23 @@ function createBackendClient(host, { fetchImpl = fetch, now = Date.now, onState 
     return { post, getState: () => state, isBusy: () => pending > 0 };
 }
 
-module.exports = { createBackendClient, CONNECTION_MESSAGE };
+// Policy lookup is optional on older servers and must not put other API calls into cooldown.
+async function requiredScoreVersion(host, currentVersion, fetchImpl = fetch) {
+    try {
+        const response = await fetchImpl(new URL('/api/data/score_version_policy.php', host), {
+            signal: AbortSignal.timeout(5000),
+            redirect: 'error',
+            cache: 'no-store',
+        });
+        if (!response.ok) return undefined;
+
+        const { minimum_version: minimum } = await response.json();
+        if (minimum === null) return null;
+        if (!semver.valid(minimum)) return undefined;
+        return semver.lt(currentVersion, minimum) ? minimum : null;
+    } catch {
+        return undefined;
+    }
+}
+
+module.exports = { createBackendClient, CONNECTION_MESSAGE, requiredScoreVersion };

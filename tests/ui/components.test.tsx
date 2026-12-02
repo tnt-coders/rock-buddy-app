@@ -166,6 +166,32 @@ test('header shows download progress and deferred updates while automatic checks
     assert.ok(screen.getByRole('alertdialog'));
 });
 
+test('required score versions use the installer or the official release page', async () => {
+    const updates = stateSource<any>({ status: 'idle' });
+    const required = stateSource('1.13.0');
+    const links: string[] = [];
+    setApi({
+        getUpdateState: updates.get,
+        onUpdateState: updates.subscribe,
+        getRequiredScoreVersion: required.get,
+        onScoreVersionRequired: required.subscribe,
+        openExternalLink: async (url: string) => { links.push(url); },
+    });
+    render(<DesktopUpdates />);
+
+    const button = await screen.findByRole('button', { name: 'Update required' });
+    fireEvent.click(button);
+    assert.deepEqual(links, ['https://github.com/tnt-coders/rock-buddy-app/releases/latest']);
+
+    updates.emit({ status: 'ready', version: '1.13.0', message: 'Update ready.' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Update required' });
+    assert.match(dialog.textContent || '', /Score submissions require Rock Buddy 1.13.0 or later/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restart later' }));
+
+    required.emit('1.14.0');
+    assert.match(screen.getByRole('button', { name: 'Update required' }).title, /1\.14\.0/);
+});
+
 test('header navigates inside React and updates the active link', async () => {
     setApi({ getBetaNotice: async () => 'Rock Buddy Beta: test changes will be discarded.' });
     render(

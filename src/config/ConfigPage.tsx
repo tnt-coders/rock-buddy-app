@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../ui/Session';
 import { useResource } from '../ui/useResource';
+import { writeOverlayEnabled } from '../overlay/enabled';
 import { useAction } from '../ui/useAction';
 import { AsyncState } from '../ui/AsyncState';
 import { Modal } from '../ui/Modal';
@@ -15,6 +16,7 @@ const defaults = {
     use_external_rocksniffer: false,
     rocksniffer_host: '127.0.0.1',
     rocksniffer_port: 9002,
+    game_overlay: false,
     addons_enabled: false,
     addons_host: 'localhost',
     addons_port: 9001,
@@ -97,7 +99,11 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
         // Show the edit immediately without dimming every other control.
         showSettings(next);
         try {
-            await window.api.storeSet(prefix + key, value);
+            if (key === 'game_overlay') {
+                await writeOverlayEnabled(auth.user_id, Boolean(value));
+            } else {
+                await window.api.storeSet(prefix + key, value);
+            }
         } catch (failure) {
             showSettings(previous);
             throw failure;
@@ -359,6 +365,14 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
                         </div>
                     )}
                 </div>
+                <hr />
+                <div className="config-row config-section-heading">
+                    <h2>In-Game Overlay</h2>
+                </div>
+                {checkbox('game_overlay', 'Show live feed and leaderboard place over Rocksmith')}
+                <p className="config-note">
+                    Rocksmith must run in windowed or borderless mode for the overlay to appear. Right-click the overlay to change its appearance.
+                </p>
                 <hr />
                 <div className="config-row config-section-heading">
                     <h2>Addons</h2>
