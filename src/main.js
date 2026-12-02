@@ -10,7 +10,7 @@ const semver = require('semver');
 const { spawn } = require('child_process');
 const { unzipSync } = require('node:zlib');
 const { resolveRocksmithConfig } = require('./rocksmith-config');
-const { createBackendClient, CONNECTION_MESSAGE } = require('./backend-client');
+const { createBackendClient, CONNECTION_MESSAGE, requiredScoreVersion } = require('./backend-client');
 const { createDesktopUpdates, updatesEnabled } = require('./desktop-updates');
 const { createSupportCheckout } = require('./support-checkout');
 const { isSupportLocation } = require('./support-link');
@@ -41,6 +41,7 @@ if (app.isPackaged) process.chdir(path.dirname(app.getPath('exe')));
 const host = backend.host;
 const backendClient = createBackendClient(host, {
     onState: state => broadcast('connection-state', state),
+    onScoreVersionRequired: version => broadcast('score-version-required', version),
 });
 const isCommunityBeta = packageInfo.rockBuddyBackend === 'beta';
 const betaNotice = 'Rock Buddy Beta — Test scores and account changes stay here and will be discarded after testing.';
@@ -860,6 +861,7 @@ ipcMain.handle('get-window-size', event => {
 });
 ipcMain.handle('set-window-size', (event, size) =>
     applyWindowSize(BrowserWindow.fromWebContents(event.sender), size?.width, size?.height));
+ipcMain.handle('get-required-score-version', () => requiredScoreVersion(host, currentVersion));
 ipcMain.handle('get-update-state', () => desktopUpdates?.getState() || { status: 'disabled', message: 'Updates are available in installed Windows builds.' });
 // The changelog uses the same guarded check as the automatic schedule.
 ipcMain.handle('check-desktop-update', () => desktopUpdates?.check() || { status: 'disabled', message: 'Updates are available in installed Windows builds.' });

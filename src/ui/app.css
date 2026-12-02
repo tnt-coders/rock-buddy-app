@@ -1215,19 +1215,55 @@ th {
 .whats-new-dialog {
     width: min(32rem, calc(100vw - 48px));
     max-height: calc(100dvh - 48px);
-    overflow: auto;
+    overflow: hidden;
+}
+
+.whats-new-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.whats-new-content {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.app-dialog.whats-new-dialog > h2 {
+    margin: 0 28px 8px 0;
+    font-size: 14px;
+    line-height: 1.4;
 }
 
 .whats-new-dialog h3 {
-    margin: 0 0 12px;
+    margin: 0 0 16px;
+    font-size: clamp(22px, 4vw, 28px);
+    line-height: 1.15;
 }
 
-.whats-new-dialog ul {
+.whats-new-lead {
+    margin: 14px 0 10px;
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.whats-new-details {
+    margin: 12px 0;
     padding-inline-start: 20px;
+    font-size: 13px;
+    line-height: 1.5;
 }
 
-.whats-new-dialog li + li {
+.whats-new-details li + li {
     margin-top: 5px;
+}
+
+.whats-new-note {
+    margin: 12px 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--select-background);
+    font-size: 13px;
+    line-height: 1.45;
 }
 
 .whats-new-preview {
@@ -1247,14 +1283,58 @@ th {
     white-space: normal;
 }
 
+.whats-new-tuning strong {
+    font-size: 13px;
+}
+
 .whats-new-tuning span {
+    font-size: clamp(15px, 3vw, 20px);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
+}
+
+.whats-new-dialog .checkbox-row {
+    gap: 12px;
+    min-height: 44px;
+    max-width: 100%;
+    margin-inline-end: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--select-border);
+    border-radius: 8px;
+    background: var(--select-background);
+    font-weight: 600;
+}
+
+.whats-new-dialog .checkbox-row input {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+}
+
+.whats-new-dialog .checkbox-row:has(input:enabled),
+.whats-new-dialog .checkbox-row input:enabled {
+    cursor: pointer;
 }
 
 .whats-new-actions {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 16px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--select-border);
+}
+
+.whats-new-progress {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.whats-new-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline-start: auto;
 }

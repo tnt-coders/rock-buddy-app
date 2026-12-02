@@ -21,7 +21,7 @@ function fixture() {
 
 function Location() { return <output>{useLocation().pathname + useLocation().search}</output>; }
 function Preview({ enabled = true }: { enabled?: boolean }) {
-    return <StrictMode><MemoryRouter><SupportWelcome enabled={enabled} /><Location /></MemoryRouter></StrictMode>;
+    return <StrictMode><MemoryRouter initialEntries={['/search?path=lead']}><SupportWelcome enabled={enabled} /><Location /></MemoryRouter></StrictMode>;
 }
 
 test('welcome appears once in Strict Mode and stays dismissed after a new renderer starts', async () => {
@@ -47,13 +47,13 @@ test('closing the app while the welcome is open does not show it on the next lau
     assert.ok(!screen.queryByRole('dialog'));
 });
 
-test('support opens the existing Team donation dialog route without checkout or external actions', async () => {
+test('support opens the donation overlay on the current route without losing its filters', async () => {
     fixture();
     render(<Preview />);
     await screen.findByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Support Rock Buddy!' }));
     assert.ok(!screen.queryByRole('dialog'));
-    assert.ok(screen.getByText('/team?support=1'));
+    assert.ok(screen.getByText('/search?path=lead&support=1'));
 });
 
 test('welcome waits for startup readiness and the close button dismisses it permanently', async () => {

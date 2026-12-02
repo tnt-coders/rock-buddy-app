@@ -966,7 +966,7 @@ export class Sniffer {
             });
 
             if ('error' in response) {
-                window.api.error(
+                if (response.code !== 'UPDATE_REQUIRED') window.api.error(
                     response.connectionError
                         ? 'Your verified score could not be uploaded. It will not be retried automatically. Reconnect before playing another song.'
                         : response['error'],
@@ -1210,12 +1210,14 @@ export class Sniffer {
             this._retrySyncAt = Date.now() + Math.max(30000, sync_response.retryAfterMs || 0);
             this.publish({
                 leaderboard: {
-                    message: 'Scores could not be refreshed. Retrying shortly.',
+                    message: sync_response.code === 'UPDATE_REQUIRED'
+                        ? 'Update required to submit scores.'
+                        : 'Scores could not be refreshed. Retrying shortly.',
                     scores: null,
                     mode: this._gameMode,
                 },
             });
-            if (!this._syncErrorDisplayed) {
+            if (!this._syncErrorDisplayed && sync_response.code !== 'UPDATE_REQUIRED') {
                 window.api.error(sync_response['error']);
                 this._syncErrorDisplayed = true;
             }

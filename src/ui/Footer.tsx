@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useSupportOverlay } from '../support/useSupportOverlay';
 
 // Keep the year current even when a window stays open across New Year's midnight.
 export function Footer({ children, links }: { children?: ReactNode; links?: ReactNode }) {
@@ -32,12 +33,7 @@ export function Footer({ children, links }: { children?: ReactNode; links?: Reac
 
 // Open support above the current page without changing its path or saved inputs.
 export function FooterLinks() {
-    const [params, setParams] = useSearchParams();
-    function openSupport() {
-        const next = new URLSearchParams(params);
-        next.set('support', '1');
-        setParams(next, { replace: true });
-    }
+    const { openSupport } = useSupportOverlay();
 
     return <div className="footer-links">
         <button type="button" className="footer-support" onClick={openSupport} aria-label="Support Rock Buddy" title="Support Rock Buddy" aria-haspopup="dialog">

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readOverlayEnabled, writeOverlayEnabled } from '../overlay/enabled';
+import { useSupportOverlay } from '../support/useSupportOverlay';
 import { Modal } from './Modal';
 import { useStartupNotice } from './useStartupNotice';
 
@@ -37,56 +38,69 @@ function OverlayPage({ userId }: { userId: number }) {
 
     return (
         <>
-            <h3>In-Game Overlay</h3>
-            <div className="whats-new-preview" role="img" aria-label="Example verified performance with 390 of 390 notes hit">
+            <div className="whats-new-preview" role="img" aria-label="Example mid-song overlay. 217 of 224 notes hit, 96.88% accuracy. Current streak 28, best streak 81. 1 minute 40 seconds into a 3 minute song.">
                 <span className="game-overlay-frame verified medium" data-background="opaque">
-                    390/390 (100.00%) · Streak 390/390 · 01:40/03:00
+                    217/224 (96.88%) · Streak 28/81 · 01:40/03:00
                 </span>
             </div>
-            <p>See your live stats while playing and your leaderboard place while browsing songs in windowed or borderless mode.</p>
-            <ul>
-                <li>Right-click the overlay in Rocksmith to change its font, size, or background.</li>
-                <li>Drag it where you want. Rock Buddy saves one position for browsing and another for playing, including pauses.</li>
-            </ul>
+            <p className="whats-new-lead">See live stats while playing and your leaderboard rank while browsing songs.</p>
             <label className="checkbox-row">
                 <input type="checkbox" checked={enabled === true} disabled={enabled === null || saving}
                     onChange={event => void change(event.currentTarget.checked)} />
                 Enable in-game overlay
             </label>
             {error && <p role="alert">{error}</p>}
+            <ul className="whats-new-details">
+                <li><strong>Right-click</strong> to change the font, size, or background.</li>
+                <li><strong>Drag to move</strong> the overlay. Rock Buddy saves one position for browsing songs and another for playing or paused.</li>
+            </ul>
         </>
     );
 }
 
 export function WhatsNew({ userId }: { userId: number }) {
-    const { state, dismiss } = useStartupNotice(true, whatsNewSeenKey);
+    const { supportOpen, openSupport } = useSupportOverlay();
+    const { state, dismiss } = useStartupNotice(!supportOpen, whatsNewSeenKey);
     const [page, setPage] = useState(1);
+    const heading = useRef<HTMLHeadingElement>(null);
+
+    useEffect(() => {
+        heading.current?.focus();
+    }, [page]);
 
     if (state !== 'open') return null;
+
     return (
         <Modal title="What's new" onClose={dismiss} className="whats-new-dialog" dismissOnBackdrop>
-            {page === 1 ? (
-                <>
-                    <h3>RS Extended Range support</h3>
+            <div className="whats-new-content">
+                <h3 ref={heading} tabIndex={-1}>{page === 1 ? 'RS Extended Range support' : 'In-game overlay'}</h3>
+                <div hidden={page !== 1}>
                     <div className="whats-new-preview whats-new-tuning" role="img" aria-label="Seven-string guitar in B standard">
                         <strong>B Standard</strong>
                         <span>B · E · A · D · G · B · E</span>
                     </div>
-                    <p>Rock Buddy now reads charts made for RS Extended Range, including seven- and eight-string guitar and five- and six-string bass.</p>
-                    <p>The mod requires the September 2022 build of Rocksmith 2014 Remastered on Steam. Learn &amp; Play is unsupported.</p>
+                    <p className="whats-new-lead">Rock Buddy now reads RS Extended Range charts for <strong>seven- and eight-string guitar</strong> and <strong>five- and six-string bass</strong>.</p>
+                    <p className="whats-new-note"><strong>Requires</strong> the September 2022 Steam build of Rocksmith 2014 Remastered. The mod is unavailable for Learn &amp; Play.</p>
                     <a href={extendedRangeUrl} onClick={event => {
                         event.preventDefault();
                         window.api.openExternalLink(extendedRangeUrl);
                     }}>Visit the RS Extended Range website</a>
-                </>
-            ) : <OverlayPage userId={userId} />}
+                </div>
+                <div hidden={page !== 2}>
+                    <OverlayPage userId={userId} />
+                </div>
+            </div>
             <div className="whats-new-actions">
-                <span aria-live="polite">{page} / 2</span>
-                {page === 1 ? (
-                    <button type="button" className="btn-primary" onClick={() => setPage(2)}>Next</button>
-                ) : (
-                    <button type="button" className="btn-primary" onClick={dismiss}>Looks good!</button>
-                )}
+                <button type="button" aria-haspopup="dialog" onClick={openSupport}>Donate</button>
+                <span className="whats-new-progress" aria-live="polite">{page} / 2</span>
+                <div className="whats-new-navigation">
+                    {page > 1 && <button type="button" onClick={() => setPage(1)}>Previous</button>}
+                    {page === 1 ? (
+                        <button type="button" className="btn-primary" onClick={() => setPage(2)}>Next</button>
+                    ) : (
+                        <button type="button" className="btn-primary" onClick={dismiss}>Looks good!</button>
+                    )}
+                </div>
             </div>
         </Modal>
     );

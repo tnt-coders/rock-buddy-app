@@ -32,7 +32,7 @@ public release's recorded submodule commits.
 - Shows a themed community thank-you and support invitation once at startup.
   The installation-wide setting is saved before display and is not tied to an
   account or app version, so dismissal, upgrades and signing into another account
-  do not repeat it. The support button opens the existing Team donation dialog;
+  do not repeat it. The support button opens the donation dialog over the current page;
   X, Escape, outside click or Maybe later dismiss it. No checkout starts automatically.
 - Remembers window size/position, adds Sniffer column controls, local save discovery,
   username-change countdowns, and updated Team
@@ -390,8 +390,10 @@ before displaying What’s new.
   across beta builds and the stable release when they show the same highlights.
   The installation records the key before showing the popup so it appears once.
 - Show one feature per page with a concrete preview, compatibility information,
-  and an action when the user can try the feature immediately. Use **Next** and
-  **Looks good!** to navigate and dismiss the popup.
+  and an action when the user can try the feature immediately. Show **Previous**
+  when an earlier page exists, **Next** when another page follows, and
+  **Looks good!** on the final page. Keep **Donate** available on every page
+  through the existing support dialog so users can return to the walkthrough.
 - Route external links through the desktop bridge. For direct settings changes,
   use the same preference and write path as the corresponding Config control.
   The overlay toggle uses `src/overlay/enabled.ts` so it also updates a running reader.
@@ -486,6 +488,14 @@ normal stable releases use `latest.yml`. Use standard version tags (`v1.12.0-bet
 not the fork's moving `desktop-beta` tag. See the release sequence above.
 
 Existing 1.11.0 users must manually install their first updater-capable version.
+The website’s **Admin → Desktop → Score submissions** setting is pinned to
+1.12.0 with enforcement off. Publish and verify the stable 1.12.0 installer
+before enabling the cutoff. Later stable releases can appear in the picker
+without changing the saved minimum.
+Versions below the cutoff can sign in and browse if they meet the existing
+API minimum. The updater-capable app shows **Update required** when it falls
+below an enabled score cutoff and uses the official latest release as the
+manual download fallback.
 The rehearsal app remains a separate installation; its settings and scores are not
 migrated by installing the official candidate. Code signing is not configured,
 so check Windows installer/publisher prompts during acceptance.

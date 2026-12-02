@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { supportAmount } from '../support-amount';
 import { Modal } from '../ui/Modal';
+import { useSupportOverlay } from './useSupportOverlay';
 
 type CheckoutState =
     | { status: 'idle' | 'pending' | 'opened' }
@@ -9,14 +9,8 @@ type CheckoutState =
 
 // Keep the current screen mounted while support is open above it.
 export function SupportOverlay() {
-    const [params, setParams] = useSearchParams();
-    if (params.get('support') !== '1') return null;
-
-    function closeSupport() {
-        const next = new URLSearchParams(params);
-        next.delete('support');
-        setParams(next, { replace: true });
-    }
+    const { supportOpen, closeSupport } = useSupportOverlay();
+    if (!supportOpen) return null;
 
     return <SupportDialog onClose={closeSupport} />;
 }

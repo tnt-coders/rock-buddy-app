@@ -16,6 +16,8 @@ export const API = {
 
     // Read desktop status and subscribe to changes without exposing Electron events.
     getBetaNotice: (): Promise<string | null> => ipcRenderer.invoke('get-beta-notice'),
+    getRequiredScoreVersion: (): Promise<string | null | undefined> => ipcRenderer.invoke('get-required-score-version'),
+    onScoreVersionRequired: (callback: (minimum: string) => void) => subscribe('score-version-required', callback),
     getUpdateState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('get-update-state'),
     checkDesktopUpdate: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('check-desktop-update'),
     onUpdateState: (callback: (state: DesktopUpdateState) => void) => subscribe('update-state', callback),
