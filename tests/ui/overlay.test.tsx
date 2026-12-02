@@ -186,18 +186,21 @@ test('a pushed line is not replaced by an older fetched line', async () => {
 
 test('the overlay captures the primary pointer and ends a cancelled drag', async () => {
     const actions: string[] = [];
+    let settingsOpened = 0;
     window.api = {
         onGameOverlayState: () => () => {},
         measureGameOverlay: () => {},
         getGameOverlayState: async () => ({ text: 'Live', tone: 'verified', size: 'medium' }),
         dragGameOverlay: (action: string) => { actions.push(action); },
+        openGameOverlaySettings: () => { settingsOpened++; },
     } as unknown as typeof window.api;
 
     const view = render(<GameOverlay />);
     await act(async () => {});
-    const frame = view.container.querySelector<HTMLDivElement>('.game-overlay-frame')!;
+    const surface = view.container.querySelector<HTMLDivElement>('.game-overlay-surface')!;
+    const frame = surface.querySelector<HTMLDivElement>('.game-overlay-frame')!;
     let captured = 0;
-    frame.setPointerCapture = id => { captured = id; };
+    surface.setPointerCapture = id => { captured = id; };
 
     function dispatch(type: string, pointerId: number, button = 0) {
         const event = new window.MouseEvent(type, { button, bubbles: true, cancelable: true });
@@ -207,6 +210,9 @@ test('the overlay captures the primary pointer and ends a cancelled drag', async
 
     dispatch('pointerdown', 8, 2);
     dispatch('pointermove', 8);
+    dispatch('pointerup', 8, 2);
+    assert.equal(fireEvent.contextMenu(surface), false);
+    assert.equal(settingsOpened, 1);
     assert.deepEqual(actions, []);
 
     dispatch('pointerdown', 3);

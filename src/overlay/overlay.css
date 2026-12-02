@@ -8,6 +8,15 @@ html.game-overlay body {
     user-select: none;
 }
 
+.game-overlay-surface {
+    position: fixed;
+    inset: 0;
+    /* Windows passes clicks through fully transparent pixels of a layered window. */
+    background: rgb(0 0 0 / 1%);
+    cursor: pointer;
+    touch-action: none;
+}
+
 .game-overlay-frame {
     display: inline-flex;
     vertical-align: top;

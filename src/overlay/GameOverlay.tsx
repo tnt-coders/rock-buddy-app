@@ -65,10 +65,7 @@ export function GameOverlay() {
 
     return (
         <div
-            ref={frame}
-            className={`game-overlay-frame ${state.tone} ${state.size}`}
-            data-font={state.font}
-            data-background={state.background}
+            className="game-overlay-surface"
             onContextMenu={event => {
                 event.preventDefault();
                 window.api.openGameOverlaySettings();
@@ -79,7 +76,14 @@ export function GameOverlay() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
         >
-            <span ref={label} className="game-overlay-label"><span ref={text}>{state.text}</span></span>
+            <div
+                ref={frame}
+                className={`game-overlay-frame ${state.tone} ${state.size}`}
+                data-font={state.font}
+                data-background={state.background}
+            >
+                <span ref={label} className="game-overlay-label"><span ref={text}>{state.text}</span></span>
+            </div>
         </div>
     );
 }

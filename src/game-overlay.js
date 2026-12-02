@@ -121,8 +121,8 @@ function createGameOverlay({
             maximizable: false,
             fullscreenable: false,
             skipTaskbar: true,
-            // Never take focus from Rocksmith: a focus change can pause the game.
-            focusable: false,
+            // Show passively with showInactive(), but accept focus when the user clicks the readout.
+            focusable: true,
             alwaysOnTop: true,
             webPreferences: { preload, backgroundThrottling: false, ...webPreferences },
         });

@@ -68,7 +68,7 @@ test('overlay bounds start at the top right and fit within small windows', () =>
     assert.deepEqual(overlayBounds(small, OVERLAY_SIZE), { x: 108, y: 158, width: 484, height: 24 });
 });
 
-test('the interactive window stays hidden until measured and shows without taking focus', () => {
+test('the overlay accepts click focus but stays hidden until measured and shows inactive', () => {
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
     gameOverlay.update(null);
@@ -76,7 +76,7 @@ test('the interactive window stays hidden until measured and shows without takin
 
     gameOverlay.update({ text: '10/10 (100.00%)', tone: 'verified', size: 'small' });
     const [win] = electron.windows;
-    assert.equal(win.options.focusable, false);
+    assert.equal(win.options.focusable, true);
     assert.equal(win.options.transparent, true);
     assert.notEqual(win.clickThrough, true);
     assert.equal(win.visible, false);
