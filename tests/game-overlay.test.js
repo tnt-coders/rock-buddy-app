@@ -31,6 +31,8 @@ function fakeElectron() {
         once(event, handler) { this.on(event, handler); }
         loadFile(file, options) { this.loaded = [file, options]; }
         setBounds(bounds) { this.bounds = bounds; }
+        getBounds() { return this.bounds; }
+        setPosition(x, y) { this.bounds = { ...this.bounds, x, y }; }
         isDestroyed() { return this.destroyed; }
         isVisible() { return this.visible; }
         showInactive() { this.visible = true; this.shownInactive = true; }
@@ -242,6 +244,34 @@ test('dragging clamps the whole readout and preserves its position when the game
     gameOverlay.destroy();
 });
 
+
+test('a saved bottom position leaves room for the actual native window height', () => {
+    const electron = fakeElectron();
+    const gameOverlay = overlay({ ...electron, readPositions: () => ({ browse: { x: 100, y: 1000 } }) });
+    gameOverlay.update({ text: 'Browse', tone: 'info' });
+    const [win] = electron.windows;
+    win.getBounds = () => ({ ...win.bounds, height: Math.max(win.bounds.height, 36) });
+    gameOverlay.measure(win.webContents, readoutSize);
+    assert.equal(win.getBounds().y + win.getBounds().height, gameBounds.y + gameBounds.height - 8);
+    gameOverlay.destroy();
+});
+
+test('a quick drag uses the pointer-down coordinates even after the cursor has moved', () => {
+    const electron = fakeElectron();
+    const gameOverlay = overlay(electron);
+    gameOverlay.update({ text: 'Browse', tone: 'info' });
+    const [win] = electron.windows;
+    gameOverlay.measure(win.webContents, readoutSize);
+    const start = { x: win.bounds.x + 10, y: win.bounds.y + 5 };
+    const destination = { x: start.x - 100, y: start.y + 50 };
+    Object.assign(electron.cursor, destination);
+    gameOverlay.drag(win.webContents, 'start', start);
+    gameOverlay.drag(win.webContents, 'move', destination);
+    gameOverlay.drag(win.webContents, 'end');
+    assert.equal(win.bounds.x, destination.x - 10);
+    assert.equal(win.bounds.y, destination.y - 5);
+    gameOverlay.destroy();
+});
 
 test('settings open next to the readout and stay within the display work area', () => {
     const area = { x: -1000, y: 40, width: 940, height: 720 };

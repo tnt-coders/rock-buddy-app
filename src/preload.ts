@@ -39,7 +39,8 @@ export const API = {
     onGameOverlayState: (callback: (state: GameOverlayState | null) => void) => subscribe('game-overlay-state', callback),
     getGameOverlayState: async (): Promise<GameOverlayState | null> => ipcRenderer.invoke('get-game-overlay-state'),
     measureGameOverlay: (size: { width: number; height: number }) => ipcRenderer.send('game-overlay-size', size),
-    dragGameOverlay: (action: 'start' | 'move' | 'end') => ipcRenderer.send('game-overlay-drag', action),
+    dragGameOverlay: (action: 'start' | 'move' | 'end', point?: { x: number; y: number }) =>
+        ipcRenderer.send('game-overlay-drag', action, point),
     openGameOverlaySettings: () => ipcRenderer.send('open-game-overlay-settings'),
     gameOverlaySettings: (action: 'read' | 'save', patch?: Partial<GameOverlayAppearance>): Promise<GameOverlayAppearance | null> =>
         ipcRenderer.invoke('game-overlay-settings', action, patch),

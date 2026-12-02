@@ -43,16 +43,20 @@ export function GameOverlay() {
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
         pointer.current = event.pointerId;
-        window.api.dragGameOverlay('start');
+        window.api.dragGameOverlay('start', { x: event.screenX, y: event.screenY });
     }
 
     function moveDrag(event: PointerEvent<HTMLDivElement>) {
-        if (pointer.current === event.pointerId) window.api.dragGameOverlay('move');
+        if (pointer.current === event.pointerId) {
+            window.api.dragGameOverlay('move', { x: event.screenX, y: event.screenY });
+        }
     }
 
     function finishDrag(event: PointerEvent<HTMLDivElement>) {
         if (pointer.current !== event.pointerId) return;
-        if (event.type === 'pointerup') window.api.dragGameOverlay('move');
+        if (event.type === 'pointerup') {
+            window.api.dragGameOverlay('move', { x: event.screenX, y: event.screenY });
+        }
         pointer.current = null;
         window.api.dragGameOverlay('end');
     }

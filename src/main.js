@@ -834,7 +834,7 @@ function createWindow() {
     });
     ipcMain.handle('get-game-overlay-state', (event) => gameOverlay.current(event.sender));
     ipcMain.on('game-overlay-size', (event, size) => gameOverlay.measure(event.sender, size));
-    ipcMain.on('game-overlay-drag', (event, action) => gameOverlay.drag(event.sender, action));
+    ipcMain.on('game-overlay-drag', (event, action, point) => gameOverlay.drag(event.sender, action, point));
     ipcMain.on('open-game-overlay-settings', event => gameOverlay.openSettings(event.sender));
     ipcMain.handle('game-overlay-settings', (event, action, patch) => gameOverlay.settingsRequest(event.sender, action, patch));
 

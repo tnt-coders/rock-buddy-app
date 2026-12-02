@@ -12,12 +12,16 @@ test('the Win32 tracker finds a process window and reads its client bounds', { s
     const moveWindow = user32.func('int MoveWindow(void *window, int x, int y, int width, int height, int repaint)');
     const showWindow = user32.func('int ShowWindow(void *window, int command)');
     const destroyWindow = user32.func('int DestroyWindow(void *window)');
+    const setDpiContext = user32.func('intptr_t SetThreadDpiAwarenessContext(intptr_t context)');
 
-    // A visible, bordered window gives the tracker real geometry without starting Rocksmith.
-    const window = createWindow(0, 'STATIC', 'Window tracking fixture', 0x10cf0000, 80, 80, 600, 400, null, null, null, null);
-    assert.ok(window);
-
+    // Create and move the fixture in physical pixels, the same units the tracker passes to Electron.
+    const previousContext = setDpiContext(-4); // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+    assert.ok(previousContext);
+    let window;
     try {
+        window = createWindow(0, 'STATIC', 'Window tracking fixture', 0x10cf0000, 80, 80, 600, 400, null, null, null, null);
+        assert.ok(window);
+
         const screen = {
             screenToDipRect(relativeTo, bounds) {
                 assert.equal(relativeTo, null);
@@ -40,6 +44,7 @@ test('the Win32 tracker finds a process window and reads its client bounds', { s
         showWindow(window, 9); // SW_RESTORE
         assert.ok(getBounds());
     } finally {
-        destroyWindow(window);
+        if (window) destroyWindow(window);
+        setDpiContext(previousContext);
     }
 });

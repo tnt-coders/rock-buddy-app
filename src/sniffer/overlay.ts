@@ -45,7 +45,8 @@ export function gameOverlayLine(state: SnifferState, userId: number): GameOverla
     }
 
     // In the song list, summarise the leaderboard that the Sniffer already downloaded.
-    if (!songBrowserStage.test(gameStage)) return null;
+    // Learn & Play reports the selected song's Learn a Song options page as las_options.
+    if (gameStage !== 'las_options' && !songBrowserStage.test(gameStage)) return null;
     return { text: leaderboardSummary(state, userId) + suffix, tone: 'info', placement: 'browse' };
 }
 

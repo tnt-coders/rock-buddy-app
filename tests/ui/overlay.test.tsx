@@ -115,6 +115,7 @@ test('the overlay hides stale song data outside the song browser and gameplay', 
         assert.equal(gameOverlayLine({ ...liveState(VerificationState.Verified), gameStage }, me), null, gameStage);
     }
     assert.equal(gameOverlayLine(menuState({ gameStage: 'sa_songlist' }), me)?.placement, 'browse');
+    assert.equal(gameOverlayLine(menuState({ gameStage: 'las_options' }), me)?.placement, 'browse');
 
     const paused = liveState(VerificationState.MaybeVerified);
     for (const gameStage of ['learnasong_pause', 'scoreattack_pause', 'riffrepeater_pause', 'mixermenu']) {

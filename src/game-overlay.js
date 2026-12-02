@@ -85,6 +85,7 @@ function createGameOverlay({
     let latest = null;
     let sentState = null;
     let placedBounds = null;
+    let requestedSize = null;
     let contentSize = null;
     let positions = {};
     let dragStart = null;
@@ -135,10 +136,11 @@ function createGameOverlay({
             stopTimers();
             overlay = null;
             placedBounds = null;
+            requestedSize = null;
             sentState = null;
             contentSize = null;
         });
-        placedBounds = bounds;
+        requestedSize = bounds;
         overlay.loadFile(indexFile, { hash: '/overlay' });
     }
 
@@ -159,13 +161,23 @@ function createGameOverlay({
             return;
         }
 
-        const bounds = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, positions[latest.placement ?? 'browse']);
-        if (!overlay || overlay.isDestroyed()) open(bounds);
+        const position = positions[latest.placement ?? 'browse'];
+        const requested = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, position);
+        if (!overlay || overlay.isDestroyed()) open(requested);
 
-        if (Object.keys(bounds).some(key => bounds[key] !== placedBounds[key])) {
-            overlay.setBounds(bounds);
-            placedBounds = bounds;
+        if (requested.width !== requestedSize.width || requested.height !== requestedSize.height) {
+            overlay.setBounds(requested);
+            requestedSize = requested;
         }
+
+        // On scaled Windows displays the native window can be taller than its text.
+        const actual = overlay.getBounds();
+        const bounds = overlayBounds(gameBounds, actual, position);
+        // Converting between DIPs and screen pixels can round a coordinate by one DIP.
+        if (Math.abs(actual.x - bounds.x) > 1 || Math.abs(actual.y - bounds.y) > 1) {
+            overlay.setPosition(bounds.x, bounds.y);
+        }
+        placedBounds = bounds;
 
         if (settings && !settings.isDestroyed()) {
             const desired = settingsBounds(bounds, getWorkArea(bounds));
@@ -256,14 +268,16 @@ function createGameOverlay({
         }
     }
 
-    function drag(sender, action) {
+    function drag(sender, action, point) {
         if (!latest || !owns(sender) || !overlay.isVisible()) return;
         if (action === 'end') {
             finishDrag();
             return;
         }
 
-        const cursor = getCursorPoint();
+        // A quick drag can finish before the main process receives its pointer-down IPC.
+        const cursor = Number.isFinite(point?.x) && Number.isFinite(point?.y) ?
+            { x: Math.round(point.x), y: Math.round(point.y) } : getCursorPoint();
         if (action === 'start') {
             finishDrag();
             dragStart = {
