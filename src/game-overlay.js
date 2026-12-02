@@ -165,13 +165,16 @@ function createGameOverlay({
         const requested = overlayBounds(gameBounds, contentSize ?? OVERLAY_SIZE, position);
         if (!overlay || overlay.isDestroyed()) open(requested);
 
-        if (requested.width !== requestedSize.width || requested.height !== requestedSize.height) {
+        // Switching display modes can resize the native window without changing the text.
+        let actual = overlay.getBounds();
+        if (requested.width !== requestedSize.width || requested.height !== requestedSize.height ||
+            actual.width + 1 < requested.width || actual.height + 1 < requested.height) {
             overlay.setBounds(requested);
             requestedSize = requested;
+            actual = overlay.getBounds();
         }
 
         // On scaled Windows displays the native window can be taller than its text.
-        const actual = overlay.getBounds();
         const bounds = overlayBounds(gameBounds, actual, position);
         // Converting between DIPs and screen pixels can round a coordinate by one DIP.
         if (Math.abs(actual.x - bounds.x) > 1 || Math.abs(actual.y - bounds.y) > 1) {

@@ -273,6 +273,19 @@ test('a quick drag uses the pointer-down coordinates even after the cursor has m
     gameOverlay.destroy();
 });
 
+test('tracking restores the measured width after a display-mode change shrinks the window', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const electron = fakeElectron();
+    const gameOverlay = overlay(electron);
+    gameOverlay.update({ text: 'Browse', tone: 'info' });
+    const [win] = electron.windows;
+    gameOverlay.measure(win.webContents, readoutSize);
+    win.setBounds({ ...win.bounds, width: readoutSize.width - 40 });
+    t.mock.timers.tick(200);
+    assert.equal(win.bounds.width, readoutSize.width);
+    gameOverlay.destroy();
+});
+
 test('settings open next to the readout and stay within the display work area', () => {
     const area = { x: -1000, y: 40, width: 940, height: 720 };
     const anchor = { x: -235, y: 720, width: 155, height: 24 };
