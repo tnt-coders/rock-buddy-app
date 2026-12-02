@@ -31,6 +31,7 @@ test('the Win32 tracker finds a process window and reads its client bounds', { s
         const getBounds = createWindowsGameBounds(screen, path.basename(process.execPath).toLowerCase());
         const first = getBounds();
         assert.ok(first);
+        assert.equal(typeof first.isForeground, 'boolean');
         assert.ok(first.x > 80 && first.y > 80);
         assert.ok(first.width < 600 && first.height < 400);
 

@@ -14,6 +14,7 @@ function fakeElectron() {
             const { x, y, width, height } = options;
             this.bounds = { x, y, width, height };
             this.visible = false;
+            this.focused = false;
             this.destroyed = false;
             this.sent = [];
             this.handlers = {};
@@ -35,6 +36,7 @@ function fakeElectron() {
         setPosition(x, y) { this.bounds = { ...this.bounds, x, y }; }
         isDestroyed() { return this.destroyed; }
         isVisible() { return this.visible; }
+        isFocused() { return this.visible && this.focused; }
         showInactive() { this.visible = true; this.shownInactive = true; }
         show() { this.visible = true; }
         hide() { this.visible = false; }
@@ -44,7 +46,13 @@ function fakeElectron() {
         }
     }
     const cursor = { x: 0, y: 0 };
-    return { BrowserWindow, getGameBounds: () => gameBounds, getCursorPoint: () => ({ ...cursor }), cursor, windows };
+    let gameForeground = true;
+    return {
+        BrowserWindow, cursor, windows,
+        getGameBounds: () => ({ ...gameBounds, isForeground: gameForeground }),
+        getCursorPoint: () => ({ ...cursor }),
+        setGameForeground: active => { gameForeground = active; },
+    };
 }
 
 function overlay(electron) {
@@ -148,6 +156,65 @@ test('a visible overlay keeps re-claiming the top until it is hidden', async (t)
     gameOverlay.destroy();
 });
 
+test('switching applications hides the overlay and returning reuses the last readout', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const electron = fakeElectron();
+    const gameOverlay = overlay(electron);
+    const line = { text: 'Lead · 3 verified · You: #1', tone: 'info', size: 'medium' };
+
+    electron.setGameForeground(false);
+    gameOverlay.update(line);
+    assert.equal(electron.windows.length, 0);
+
+    electron.setGameForeground(true);
+    t.mock.timers.tick(200);
+    const [win] = electron.windows;
+    gameOverlay.measure(win.webContents, readoutSize);
+    assert.equal(win.visible, true);
+
+    electron.setGameForeground(false);
+    t.mock.timers.tick(200);
+    assert.equal(win.visible, false);
+    assert.deepEqual(win.sent.at(-1), ['game-overlay-state', null]);
+
+    electron.setGameForeground(true);
+    t.mock.timers.tick(200);
+    assert.equal(win.visible, true);
+    assert.equal(electron.windows.length, 1);
+    assert.deepEqual(win.sent.at(-1), ['game-overlay-state', line]);
+    gameOverlay.destroy();
+});
+
+test('overlay and settings clicks keep them visible until focus moves to another app', (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const electron = fakeElectron();
+    const gameOverlay = createGameOverlay({ ...electron, getWorkArea: () => gameBounds });
+    gameOverlay.update({ text: 'Lead · 3 verified', tone: 'info' });
+    const [win] = electron.windows;
+    gameOverlay.measure(win.webContents, readoutSize);
+
+    win.focused = true;
+    electron.setGameForeground(false);
+    t.mock.timers.tick(200);
+    assert.equal(win.visible, true);
+    gameOverlay.openSettings(win.webContents);
+    const [, popup] = electron.windows;
+    popup.handlers['ready-to-show']();
+    assert.equal(popup.visible, true);
+
+    win.focused = false;
+    popup.focused = true;
+    t.mock.timers.tick(200);
+    assert.equal(win.visible, true);
+    assert.equal(popup.destroyed, false);
+
+    popup.focused = false;
+    t.mock.timers.tick(200);
+    assert.equal(win.visible, false);
+    assert.equal(popup.destroyed, true);
+    gameOverlay.destroy();
+});
+
 test('the overlay page can fetch the line it missed while loading', () => {
     const electron = fakeElectron();
     const gameOverlay = overlay(electron);
@@ -170,7 +237,7 @@ test('the overlay follows window changes even when the line stays the same', (t)
     let reads = 0;
     electron.getGameBounds = () => {
         reads++;
-        return target;
+        return target && { ...target, isForeground: true };
     };
 
     const gameOverlay = overlay(electron);
@@ -211,7 +278,7 @@ test('dragging clamps the whole readout and preserves its position when the game
     t.mock.timers.enable({ apis: ['setInterval'] });
     const electron = fakeElectron();
     let target = gameBounds;
-    electron.getGameBounds = () => target;
+    electron.getGameBounds = () => ({ ...target, isForeground: true });
     const gameOverlay = overlay(electron);
     const line = { text: 'Live', tone: 'verified', size: 'medium' };
 

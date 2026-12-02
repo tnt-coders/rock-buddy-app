@@ -11,6 +11,7 @@ function createWindowsGameBounds(screen, executable = 'rocksmith2014.exe') {
     const kernel32 = koffi.load('kernel32.dll');
     const windowCallback = koffi.proto('int __stdcall (void *window, intptr_t data)');
     const enumWindows = user32.func('EnumWindows', 'int', [koffi.pointer(windowCallback), 'intptr_t']);
+    const getForegroundWindow = user32.func('void *GetForegroundWindow()');
     const isVisible = user32.func('int IsWindowVisible(void *window)');
     const isMinimized = user32.func('int IsIconic(void *window)');
     const owner = user32.func('void *GetWindow(void *window, uint32_t command)');
@@ -77,7 +78,9 @@ function createWindowsGameBounds(screen, executable = 'rocksmith2014.exe') {
         const width = area.readInt32LE(8) - area.readInt32LE(0);
         const height = area.readInt32LE(12) - area.readInt32LE(4);
         if (width <= 0 || height <= 0) return null;
-        return screen.screenToDipRect(null, { x: origin.readInt32LE(0), y: origin.readInt32LE(4), width, height });
+        const bounds = screen.screenToDipRect(null, { x: origin.readInt32LE(0), y: origin.readInt32LE(4), width, height });
+        const foreground = getForegroundWindow();
+        return { ...bounds, isForeground: Boolean(foreground && koffi.address(foreground) === koffi.address(gameWindow)) };
     };
 }
 

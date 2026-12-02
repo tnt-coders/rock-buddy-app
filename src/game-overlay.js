@@ -1,5 +1,4 @@
 // Small window that shows one line of gameplay status over Rocksmith.
-// It only draws over Rocksmith in windowed or borderless mode; exclusive fullscreen hides it.
 
 const { overlayAppearance } = require('./overlay/appearance');
 const TONES = ['verified', 'maybe-verified', 'unverified', 'ineligible', 'info'];
@@ -92,10 +91,18 @@ function createGameOverlay({
     let keepOnTopTimer = null;
     let trackingTimer = null;
 
+    // A click can move focus from Rocksmith to the readout or its settings.
+    function activeGameBounds() {
+        const bounds = getGameBounds();
+        if (!bounds) return null;
+        if (bounds.isForeground || overlay?.isFocused() || settings?.isFocused()) return bounds;
+        return null;
+    }
+
     // Raise the overlay without activating it. A restarted Rocksmith opens a new game window
     // above the hidden overlay, and showing a window again does not move it back to the front.
     function raise() {
-        if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return;
+        if (!overlay || overlay.isDestroyed() || !overlay.isVisible() || !activeGameBounds()) return;
         overlay.setAlwaysOnTop(true, 'screen-saver');
         overlay.moveTop();
     }
@@ -155,7 +162,7 @@ function createGameOverlay({
         if (overlay.isVisible()) overlay.hide();
     }
 
-    function syncPlacement(gameBounds = getGameBounds()) {
+    function syncPlacement(gameBounds = activeGameBounds()) {
         if (!gameBounds) {
             hide();
             return;
@@ -295,8 +302,11 @@ function createGameOverlay({
         if (action !== 'move' || !dragStart) return;
         if (cursor.x === dragStart.cursor.x && cursor.y === dragStart.cursor.y) return;
 
-        const gameBounds = getGameBounds();
-        if (!gameBounds) return;
+        const gameBounds = activeGameBounds();
+        if (!gameBounds) {
+            hide();
+            return;
+        }
         dragStart.cursor = cursor;
         const { placement } = dragStart;
         positions[placement] = { x: cursor.x - dragStart.x - gameBounds.x, y: cursor.y - dragStart.y - gameBounds.y };
@@ -310,7 +320,7 @@ function createGameOverlay({
     }
 
     function openSettings(sender) {
-        if (!owns(sender) || !overlay.isVisible()) return;
+        if (!owns(sender) || !overlay.isVisible() || !activeGameBounds()) return;
         if (settings && !settings.isDestroyed()) {
             settings.focus();
             return;
@@ -340,7 +350,14 @@ function createGameOverlay({
             settings = null;
             settingsPlacement = null;
         });
-        popup.once('ready-to-show', () => popup.show());
+        popup.once('ready-to-show', () => {
+            if (settings !== popup) return;
+            if (!activeGameBounds()) {
+                hide();
+                return;
+            }
+            popup.show();
+        });
         popup.loadFile(indexFile, { hash: '/overlay/settings' });
     }
 
