@@ -1,0 +1,130 @@
+html.game-overlay,
+html.game-overlay body {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: transparent !important;
+    user-select: none;
+}
+
+.game-overlay-surface {
+    position: fixed;
+    inset: 0;
+    /* Windows passes clicks through fully transparent pixels of a layered window. */
+    background: rgb(0 0 0 / 1%);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.game-overlay-frame {
+    display: inline-flex;
+    vertical-align: top;
+    align-items: center;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100vw;
+    overflow: hidden;
+    padding: 1px 5px;
+    background: transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: none;
+    font-family: Arial, Helvetica, sans-serif;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    text-shadow: 0 0 2px #000, 0 1px 2px #000;
+}
+
+.game-overlay-label {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.game-overlay-frame.small { font-size: 12px; }
+.game-overlay-frame.medium { font-size: 15px; }
+.game-overlay-frame.large { font-size: 19px; }
+
+.game-overlay-frame.verified { color: #3acb3a; }
+.game-overlay-frame.maybe-verified { color: #e3c33a; }
+.game-overlay-frame.unverified { color: #e5413b; }
+.game-overlay-frame.ineligible { color: #9a9a9a; }
+.game-overlay-frame.info { color: #d6d6d6; }
+
+
+.game-overlay-frame[data-font="Segoe UI"] { font-family: "Segoe UI", sans-serif; }
+.game-overlay-frame[data-font="Tahoma"] { font-family: Tahoma, sans-serif; }
+.game-overlay-frame[data-font="Georgia"] { font-family: Georgia, serif; }
+.game-overlay-frame[data-font="Consolas"] { font-family: Consolas, monospace; }
+.game-overlay-frame[data-background="translucent"] { background: rgb(0 0 0 / 65%); }
+.game-overlay-frame[data-background="opaque"] { background: #080808; }
+
+.overlay-settings {
+    box-sizing: border-box;
+    height: 100%;
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid #3f3f46;
+    border-radius: 8px;
+    background: #18181b;
+    color: #fafafa;
+    color-scheme: dark;
+    font: 13px/1.35 "Segoe UI", sans-serif;
+}
+
+.overlay-settings header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.overlay-settings h1 {
+    margin: 0;
+    font: inherit;
+    font-weight: 600;
+}
+
+.overlay-settings fieldset {
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.overlay-settings-field {
+    display: grid;
+    gap: 4px;
+}
+
+.overlay-settings select,
+.overlay-settings button {
+    box-sizing: border-box;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1px solid #52525b;
+    border-radius: 6px;
+    background: #27272a;
+    color: inherit;
+    font: inherit;
+}
+
+.overlay-settings button {
+    cursor: pointer;
+}
+
+.overlay-settings select:focus-visible,
+.overlay-settings button:focus-visible {
+    outline: 2px solid #a1a1aa;
+    outline-offset: 2px;
+}
+
+.overlay-settings p {
+    margin: 8px 0 0;
+    color: #fca5a5;
+}

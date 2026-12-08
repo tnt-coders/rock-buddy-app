@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { useSupportOverlay } from '../support/useSupportOverlay';
 
 const members = [
     ['TNTMusicStudios', 'Founder / Lead Developer', 'TNT.png'],
@@ -11,7 +11,7 @@ const members = [
 
 // Show the team and open support through the shared dialog route.
 export function TeamPage() {
-    const [params, setParams] = useSearchParams();
+    const { openSupport } = useSupportOverlay();
     return <main className="team-page">
         <div className="team-heading">
             <h1>Team Members</h1>
@@ -23,7 +23,7 @@ export function TeamPage() {
         </li>)}</ul>
         <div className="team-support-actions">
             <button className="team-support" type="button" aria-haspopup="dialog"
-                onClick={() => setParams({ ...Object.fromEntries(params), support: '1' })}>
+                onClick={openSupport}>
                 Support Rock Buddy!
             </button>
         </div>

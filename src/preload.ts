@@ -1,4 +1,4 @@
-import type { ConnectionState, DesktopUpdateState } from './ui/desktop-state';
+import type { ConnectionState, DesktopUpdateState, GameOverlayAppearance, GameOverlayState } from './ui/desktop-state';
 
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -16,6 +16,8 @@ export const API = {
 
     // Read desktop status and subscribe to changes without exposing Electron events.
     getBetaNotice: (): Promise<string | null> => ipcRenderer.invoke('get-beta-notice'),
+    getRequiredScoreVersion: (): Promise<string | null | undefined> => ipcRenderer.invoke('get-required-score-version'),
+    onScoreVersionRequired: (callback: (minimum: string) => void) => subscribe('score-version-required', callback),
     getUpdateState: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('get-update-state'),
     checkDesktopUpdate: (): Promise<DesktopUpdateState> => ipcRenderer.invoke('check-desktop-update'),
     onUpdateState: (callback: (state: DesktopUpdateState) => void) => subscribe('update-state', callback),
@@ -31,6 +33,18 @@ export const API = {
     // Send API requests and gameplay state through the main-process safeguards.
     requestBackend: async (url: string, data: any) => ipcRenderer.invoke('backend-post', url, data),
     setGameplayActive: (active: boolean) => ipcRenderer.send('gameplay-state', active),
+
+    // Mirror one line of gameplay status into the in-game overlay window.
+    setGameOverlay: (state: GameOverlayState | null) => ipcRenderer.send('game-overlay-update', state),
+    onGameOverlayState: (callback: (state: GameOverlayState | null) => void) => subscribe('game-overlay-state', callback),
+    getGameOverlayState: async (): Promise<GameOverlayState | null> => ipcRenderer.invoke('get-game-overlay-state'),
+    measureGameOverlay: (size: { width: number; height: number }) => ipcRenderer.send('game-overlay-size', size),
+    dragGameOverlay: (action: 'start' | 'move' | 'end', point?: { x: number; y: number }) =>
+        ipcRenderer.send('game-overlay-drag', action, point),
+    openGameOverlaySettings: () => ipcRenderer.send('open-game-overlay-settings'),
+    gameOverlaySettings: (action: 'read' | 'save', patch?: Partial<GameOverlayAppearance>): Promise<GameOverlayAppearance | null> =>
+        ipcRenderer.invoke('game-overlay-settings', action, patch),
+    closeGameOverlaySettings: () => ipcRenderer.invoke('game-overlay-settings', 'close'),
 
     // Manage the local reader and the beta tester snort preference.
     getRocksnifferPath: () => ipcRenderer.invoke('get-rocksniffer-path'),

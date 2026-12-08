@@ -13,7 +13,7 @@ function loadSniffer(api = {}) {
     vm.runInNewContext(source, {exports,Date,clearInterval,
         window:{sessionStorage:{getItem:()=>'{"user_id":1}'},api:{setGameplayActive(){}, storeGet: async () => null, ...api}},
         require:()=>({
-            approxEqual: (a, b) => Math.abs(a - b) < 0.0001,
+            approxEqual: (a, b, tolerance = 0.0001) => Math.abs(a - b) <= tolerance,
             getAvailablePaths: arrangements => arrangements,
             logMessage(){}, showExclusive(){}, showError:error=>assert.fail(String(error)),
             Rocksmith: { create: async () => ({ newProfileDataAvailable: async () => false }) },
@@ -117,6 +117,29 @@ test('reader activity follows gameplay pauses and recovers after an error', asyn
     sniffer.publish({ live: { active: false } });
     await sniffer.refresh();
     assert.equal(sniffer.getSnapshot().activity, 'waiting');
+});
+
+test('the reader publishes menu transitions even when it retains the last song', async () => {
+    const Sniffer = loadSniffer();
+    const sniffer = new Sniffer({}, {}, { enabled: () => false }, { user_id: 1 });
+    const songDetails = { songID: 'one', songLength: 100 };
+    const data = { songDetails, memoryReadout: { gameStage: 'LearnASong_Pause', songTimer: 30 } };
+    sniffer.sniff = async () => data;
+    sniffer.updatePath = () => {};
+    sniffer.monitorProgress = sniffer.checkSnort = async () => {};
+
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'learnasong_pause');
+    assert.equal(sniffer.getSnapshot().live.active, true);
+    data.memoryReadout = { gameStage: 'LearnASong_Songs', songTimer: 0 };
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'learnasong_songs');
+    assert.equal(sniffer.getSnapshot().live.active, false);
+
+    data.memoryReadout = { gameStage: 'MainMenu', songTimer: 0 };
+    await sniffer.refresh();
+    assert.equal(sniffer.getSnapshot().gameStage, 'mainmenu');
+    assert.equal(sniffer.getSnapshot().song, songDetails);
 });
 
 // Feed real updater results into the running engine without a network request.
@@ -290,6 +313,9 @@ test('locked paths survive song changes and gameplay without requesting missing 
     await sniffer.showLeaderboard(data);
     assert.equal(sent[1].body.arrangement, 'rhythm');
     assert.ok(sent[1].url.endsWith('/get_scores_sa.php'));
+    assert.deepEqual({ ...sniffer.getSnapshot().leaderboard.selection }, {
+        songId: 'two', chartHash: 'file', path: 'rhythm', difficulty: sent[1].body.difficulty,
+    });
 
     // Unlocking restores the existing live arrangement detection and missing-path fallback.
     sniffer._pathLocked = false;
@@ -318,4 +344,224 @@ test('engine startup restores the saved path lock for the current account', asyn
     const second = await Sniffer.create({ user_id: 2 });
     assert.equal(second.getSnapshot().pathLocked, false);
     second.stop();
+});
+
+test('a test version shows one steady message instead of re-snorting every refresh', async () => {
+    const Sniffer = loadSniffer();
+    let profileReads = 0;
+    const rocksmith = {
+        importHistory: true,
+        newProfileDataAvailable: async () => false,
+        getProfileData: async () => { profileReads++; return null; },
+    };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const messages = [];
+    sniffer.subscribe(() => messages.push(sniffer.getSnapshot().leaderboard.message));
+    sniffer.send = async (url) => assert.fail(`test versions must not reach ${url}`);
+
+    const data = { songDetails: { songID: 'song', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'MainMenu' } };
+
+    // Snort as soon as the song is selected, then keep refreshing like the real loop does.
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    for (let refresh = 0; refresh < 20; refresh++) await sniffer.checkSnort(data);
+
+    assert.equal(profileReads, 0);
+    assert.ok(!messages.includes('*Snort*'));
+    assert.equal(messages.at(-1), 'Test versions of songs are not supported.');
+    assert.equal(new Set(messages.filter(Boolean)).size, 1);
+});
+
+test('a test version from the previous Nonstop Play song does not stop the next song from loading', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => true, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+
+    const previous = { songDetails: { songID: 'test-song', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' } };
+    const next = { songDetails: { songID: 'next-song', toolkit: { author: 'Charter', version: '1' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' } };
+
+    // Selecting the next song in Nonstop Play snorts the previous (test) song first.
+    sniffer._previousRocksnifferData = previous;
+    await sniffer.checkSnort(next);
+    assert.equal(sniffer._syncChart, 'next-song|undefined');
+    assert.equal(sniffer._snorted, false);
+});
+
+test('a new save while a test version is selected does not queue a snort every refresh', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => true,
+        getProfileData: async () => assert.fail('test versions must not read the save') };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const data = { songDetails: { songID: 'song', psarcFileHash: 'a', toolkit: { author: 'Charter', version: 'test' } },
+        memoryReadout: { gameStage: 'LAS_SongList' } };
+
+    let snorts = 0;
+    const snort = sniffer.snort.bind(sniffer);
+    sniffer.snort = async (snortData) => { snorts++; return snort(snortData); };
+
+    // Select the chart, then let its countdown finish. Rocksmith has written a save the test version
+    // will never read, so it stays "new" on every refresh.
+    sniffer._snort = false;
+    await sniffer.checkSnort(data);
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    for (let refresh = 0; refresh < 20; refresh++) await sniffer.checkSnort(data);
+
+    assert.equal(snorts, 1);
+    assert.equal(sniffer.getSnapshot().leaderboard.message, 'Test versions of songs are not supported.');
+});
+
+test('a regular chart with the same song ID as a test version loads its own leaderboard', async () => {
+    const Sniffer = loadSniffer();
+    const rocksmith = { importHistory: true, newProfileDataAvailable: async () => false, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const song = { songID: 'song', toolkit: { author: 'Charter', version: 'test' } };
+    const testChart = { songDetails: { ...song, psarcFileHash: 'a' }, memoryReadout: { gameStage: 'LAS_SongList' } };
+    const regularChart = { songDetails: { ...song, psarcFileHash: 'b', toolkit: { author: 'Charter', version: '2' } },
+        memoryReadout: { gameStage: 'LAS_SongList' } };
+
+    await sniffer.checkSnort(testChart);
+    assert.equal(sniffer.getSnapshot().leaderboard.message, 'Test versions of songs are not supported.');
+
+    // The new chart file starts a fresh countdown instead of keeping the test-version state.
+    await sniffer.checkSnort(regularChart);
+    assert.equal(sniffer._snorted, false);
+    assert.match(sniffer.getSnapshot().leaderboard.message, /^Snorting data in/);
+});
+
+test('syncing the previous Nonstop Play song leaves the next song free to load its leaderboard', async () => {
+    const Sniffer = loadSniffer();
+    let newSave = true;
+    const rocksmith = { importHistory: false, newProfileDataAvailable: async () => newSave, getProfileData: async () => null };
+    const sniffer = new Sniffer(rocksmith, {}, { enabled: () => false, disable() {} }, { user_id: 1 });
+    const chart = (songID, psarcFileHash) => ({
+        songDetails: { songID, psarcFileHash, arrangements: [], toolkit: { author: 'Charter', version: '1' } },
+        memoryReadout: { gameStage: 'NonStopPlay_Hub' },
+    });
+    const previous = chart('one', 'a');
+    const next = chart('two', 'b');
+
+    const synced = [];
+    const shown = [];
+    sniffer.syncWithServer = async (snortData) => { synced.push(snortData.song_key); return true; };
+    sniffer.showLeaderboard = async (data) => { shown.push(data.songDetails.songID); };
+
+    // Selecting the next song syncs the previous song's new save first.
+    sniffer._previousRocksnifferData = previous;
+    await sniffer.checkSnort(next);
+    assert.deepEqual(synced, ['one']);
+    assert.deepEqual(shown, []);
+    assert.equal(sniffer._snorted, false);
+
+    // The next song still snorts on its own and shows its leaderboard.
+    newSave = false;
+    sniffer._previousRocksnifferData = next;
+    sniffer._snortCountdown = 0;
+    sniffer._timeSinceLastSnort = Number.MAX_SAFE_INTEGER;
+    await sniffer.checkSnort(next);
+    assert.deepEqual(synced, ['one', 'two']);
+    assert.deepEqual(shown, ['two']);
+    assert.equal(sniffer._snorted, true);
+});
+
+// Replay local JSON snapshots through the verifier, with score writes captured in memory.
+async function pauseRun() {
+    const Sniffer = loadSniffer();
+    const sniffer = new Sniffer({}, {}, { enabled: () => false }, { user_id: 1 });
+    const arrangement = { arrangementID: 'lead', totalNotes: 100, phraseIterations: [{ startTime: 1 }] };
+    const songDetails = { songID: 'song', songLength: 30, arrangements: [arrangement] };
+    let snapshot;
+    const submissions = [];
+    sniffer.sniff = async () => snapshot;
+    sniffer.checkSnort = async () => {};
+    sniffer.updatePath = sniffer.updateSongInfo = sniffer.updateLiveFeed = () => {};
+    sniffer.recordVerifiedScore = async (_data, notes) => submissions.push(notes);
+
+    async function frame(songTimer, pauseMenuMode, totalNotes = 20) {
+        snapshot = { songDetails, memoryReadout: {
+            songTimer, pauseMenuMode, arrangementID: 'lead', mode: 1,
+            noteData: { TotalNotes: totalNotes, totalNotesHit: totalNotes },
+        } };
+        await sniffer.refresh();
+        assert.equal(sniffer.getSnapshot().error, null);
+        return sniffer.getSnapshot();
+    }
+
+    await frame(0, 'TopOverlay', 0);
+    for (let poll = 1; poll <= 20; poll++) {
+        await frame(poll / 10, 'None', poll < 10 ? 0 : 20);
+    }
+    return { frame, submissions };
+}
+
+test('menu pause, tuner, and delayed resume count as one pause and allow a completed score', async () => {
+    const { frame, submissions } = await pauseRun();
+    assert.equal((await frame(2.1, 'TopOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'SubOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'TopOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'None')).activity, 'paused');
+    assert.notEqual((await frame(1.8, 'None')).activity, 'paused');
+    await frame(1.9, 'None', 100);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, [100]);
+});
+
+test('two distinct menu pauses disqualify the run even if the first resume rewinds', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(1.9, 'Unknown');
+    await frame(1.9, 'TopOverlay');
+    await frame(1.9, 'None');
+    await frame(2, 'None');
+    const second = await frame(2.1, 'TopOverlay');
+    assert.match(second.verificationMessage, /more than once/);
+    await frame(2.2, 'None', 100);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, []);
+});
+
+test('stalled active samples do not count as a menu pause or hide a speed change', async () => {
+    const { frame } = await pauseRun();
+    for (let poll = 0; poll < 7; poll++) {
+        assert.notEqual((await frame(2, 'None')).activity, 'paused');
+    }
+    assert.match((await frame(2.1, 'None')).verificationMessage, /speed change/i);
+});
+
+test('restart while the overlay lingers starts a fresh run and quitting early submits nothing', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(0.1, 'TopOverlay', 0);
+    assert.notEqual((await frame(0.2, 'TopOverlay', 0)).activity, 'paused');
+    await frame(0.3, 'None', 0);
+    assert.equal((await frame(0.4, 'TopOverlay', 1)).activity, 'paused');
+    assert.match((await frame(0, 'None')).verificationMessage, /less than the total note count/);
+    assert.deepEqual(submissions, []);
+});
+
+test('older readers and unknown menu samples retain the half-second pause detector', async () => {
+    for (const mode of [undefined, 'Unknown']) {
+        const { frame, submissions } = await pauseRun();
+        for (let poll = 0; poll < 5; poll++) {
+            assert.notEqual((await frame(2, mode)).activity, 'paused');
+        }
+        assert.equal((await frame(2, mode)).activity, 'paused');
+        await frame(1.8, mode);
+        await frame(1.9, mode, 100);
+        await frame(0, mode);
+        assert.deepEqual(submissions, [100]);
+    }
+});
+
+test('a note counter reset during the overlay remains visible to the Riff Repeater check on resume', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(2.1, 'SubOverlay', 0);
+    const resumed = await frame(1.8, 'None', 0);
+    assert.match(resumed.verificationMessage, /riff repeater/i);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, []);
 });
