@@ -13,7 +13,7 @@ function loadSniffer(api = {}) {
     vm.runInNewContext(source, {exports,Date,clearInterval,
         window:{sessionStorage:{getItem:()=>'{"user_id":1}'},api:{setGameplayActive(){}, storeGet: async () => null, ...api}},
         require:()=>({
-            approxEqual: (a, b) => Math.abs(a - b) < 0.0001,
+            approxEqual: (a, b, tolerance = 0.0001) => Math.abs(a - b) <= tolerance,
             getAvailablePaths: arrangements => arrangements,
             logMessage(){}, showExclusive(){}, showError:error=>assert.fail(String(error)),
             Rocksmith: { create: async () => ({ newProfileDataAvailable: async () => false }) },
@@ -465,4 +465,103 @@ test('syncing the previous Nonstop Play song leaves the next song free to load i
     assert.deepEqual(synced, ['one', 'two']);
     assert.deepEqual(shown, ['two']);
     assert.equal(sniffer._snorted, true);
+});
+
+// Replay local JSON snapshots through the verifier, with score writes captured in memory.
+async function pauseRun() {
+    const Sniffer = loadSniffer();
+    const sniffer = new Sniffer({}, {}, { enabled: () => false }, { user_id: 1 });
+    const arrangement = { arrangementID: 'lead', totalNotes: 100, phraseIterations: [{ startTime: 1 }] };
+    const songDetails = { songID: 'song', songLength: 30, arrangements: [arrangement] };
+    let snapshot;
+    const submissions = [];
+    sniffer.sniff = async () => snapshot;
+    sniffer.checkSnort = async () => {};
+    sniffer.updatePath = sniffer.updateSongInfo = sniffer.updateLiveFeed = () => {};
+    sniffer.recordVerifiedScore = async (_data, notes) => submissions.push(notes);
+
+    async function frame(songTimer, pauseMenuMode, totalNotes = 20) {
+        snapshot = { songDetails, memoryReadout: {
+            songTimer, pauseMenuMode, arrangementID: 'lead', mode: 1,
+            noteData: { TotalNotes: totalNotes, totalNotesHit: totalNotes },
+        } };
+        await sniffer.refresh();
+        assert.equal(sniffer.getSnapshot().error, null);
+        return sniffer.getSnapshot();
+    }
+
+    await frame(0, 'TopOverlay', 0);
+    for (let poll = 1; poll <= 20; poll++) {
+        await frame(poll / 10, 'None', poll < 10 ? 0 : 20);
+    }
+    return { frame, submissions };
+}
+
+test('menu pause, tuner, and delayed resume count as one pause and allow a completed score', async () => {
+    const { frame, submissions } = await pauseRun();
+    assert.equal((await frame(2.1, 'TopOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'SubOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'TopOverlay')).activity, 'paused');
+    assert.equal((await frame(2.1, 'None')).activity, 'paused');
+    assert.notEqual((await frame(1.8, 'None')).activity, 'paused');
+    await frame(1.9, 'None', 100);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, [100]);
+});
+
+test('two distinct menu pauses disqualify the run even if the first resume rewinds', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(1.9, 'Unknown');
+    await frame(1.9, 'TopOverlay');
+    await frame(1.9, 'None');
+    await frame(2, 'None');
+    const second = await frame(2.1, 'TopOverlay');
+    assert.match(second.verificationMessage, /more than once/);
+    await frame(2.2, 'None', 100);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, []);
+});
+
+test('stalled active samples do not count as a menu pause or hide a speed change', async () => {
+    const { frame } = await pauseRun();
+    for (let poll = 0; poll < 7; poll++) {
+        assert.notEqual((await frame(2, 'None')).activity, 'paused');
+    }
+    assert.match((await frame(2.1, 'None')).verificationMessage, /speed change/i);
+});
+
+test('restart while the overlay lingers starts a fresh run and quitting early submits nothing', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(0.1, 'TopOverlay', 0);
+    assert.notEqual((await frame(0.2, 'TopOverlay', 0)).activity, 'paused');
+    await frame(0.3, 'None', 0);
+    assert.equal((await frame(0.4, 'TopOverlay', 1)).activity, 'paused');
+    assert.match((await frame(0, 'None')).verificationMessage, /less than the total note count/);
+    assert.deepEqual(submissions, []);
+});
+
+test('older readers and unknown menu samples retain the half-second pause detector', async () => {
+    for (const mode of [undefined, 'Unknown']) {
+        const { frame, submissions } = await pauseRun();
+        for (let poll = 0; poll < 5; poll++) {
+            assert.notEqual((await frame(2, mode)).activity, 'paused');
+        }
+        assert.equal((await frame(2, mode)).activity, 'paused');
+        await frame(1.8, mode);
+        await frame(1.9, mode, 100);
+        await frame(0, mode);
+        assert.deepEqual(submissions, [100]);
+    }
+});
+
+test('a note counter reset during the overlay remains visible to the Riff Repeater check on resume', async () => {
+    const { frame, submissions } = await pauseRun();
+    await frame(2.1, 'TopOverlay');
+    await frame(2.1, 'SubOverlay', 0);
+    const resumed = await frame(1.8, 'None', 0);
+    assert.match(resumed.verificationMessage, /riff repeater/i);
+    await frame(0, 'None');
+    assert.deepEqual(submissions, []);
 });

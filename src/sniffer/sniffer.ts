@@ -58,6 +58,11 @@ function isTestVersion(data: any): boolean {
     return String(data?.songDetails?.toolkit?.version ?? '').trim() == 'test';
 }
 
+// The tuner and the top-level pause menu belong to the same pause.
+function blockingPauseMenu(mode: unknown): boolean {
+    return mode === 'SubOverlay' || mode === 'TopOverlay';
+}
+
 export class Sniffer {
     // Refresh rate in milliseconds
     private static readonly refreshRate: number = 100; // milliseconds
@@ -102,6 +107,7 @@ export class Sniffer {
     private _pausedInLast10Minutes: boolean = false;
     private _pauseTime: number = 0;
     private _lastPauseTime: number = 0;
+    private _pauseNoteCount: number = 0;
     private _ending: boolean = false;
     private _rocksnifferTimeoutCounter: number = 0;
     private _speedChange = false;
@@ -675,14 +681,26 @@ export class Sniffer {
                 logMessage(debugInfo);
             }
 
+            const pauseMenu = rocksnifferData.memoryReadout.pauseMenuMode;
+            const previousMenu = this._previousRocksnifferData.memoryReadout.pauseMenuMode;
+            const menuOpen = blockingPauseMenu(pauseMenu);
+            const hasMenuSignal = menuOpen || pauseMenu === 'None';
+            const timerStalled = approxEqual(songTime, previousSongTime);
+
+            // A single unreadable byte during the resume rewind cannot establish a menu exit.
+            if (this._isPaused && !hasMenuSignal && blockingPauseMenu(previousMenu)) {
+                return;
+            }
+
             // Allow 10 refreshes for the song to fully load in.
-            if (this._refreshCounter <= 10) {
+            if (this._refreshCounter <= 10 && !this._isPaused) {
                 this._progressTimer = songTime * 1000;
             }
 
             // Check if the song restarted (only check after resuming from pause)
             if (!approxEqual(songTime, previousSongTime) && this._isPaused) {
-                if (songTime < previousSongTime && songTime < startTime && totalNotes === 0) {
+                const notesReset = totalNotes === 0 && (!hasMenuSignal || this._pauseNoteCount > 0);
+                if (songTime < previousSongTime && songTime < startTime && notesReset) {
                     logMessage('SONG RESTARTED');
 
                     // If the user entered riff repeater make sure they exit the song entirely otherwise scores may not verify
@@ -736,23 +754,30 @@ export class Sniffer {
                 return;
             }
 
-            // Song is paused
-            if (approxEqual(songTime, previousSongTime)) {
-                // Sometimes the previous data has the same time even without pausing
-                // Wait until the pause threshold is met before counting it as a pause
-                this._maybePaused = true;
-                if (this._pauseTimer < Sniffer.pauseThreshold) {
+            const timerPause = !hasMenuSignal && timerStalled;
+
+            // A restart can carry its old overlay into the new run. Count a fresh opening once.
+            const menuPause = menuOpen && this._inSong &&
+                (this._isPaused || !blockingPauseMenu(previousMenu));
+            if (menuPause || timerPause) {
+                if (this._isPaused) {
                     return;
                 }
 
-                // If we are already paused, return
-                if (this._isPaused) {
+                // Older readers, unvalidated editions and unreadable bytes use the original debounce.
+                this._maybePaused = true;
+                if (timerPause && this._pauseTimer < Sniffer.pauseThreshold) {
                     return;
+                }
+
+                if (timerPause) {
+                    this._progressTimer -= Sniffer.pauseThreshold + Sniffer.refreshRate;
                 }
 
                 // Record the pause time
                 this._isPaused = true;
                 this._pauseTime = songTime;
+                this._pauseNoteCount = totalNotes;
 
                 logMessage('SONG PAUSED');
                 const warningMessage =
@@ -764,7 +789,7 @@ export class Sniffer {
                 // Song was previously paused and it is not the same pause
                 if (
                     !approxEqual(this._lastPauseTime, 0) &&
-                    !approxEqual(this._pauseTime, this._lastPauseTime)
+                    (menuPause || !approxEqual(this._pauseTime, this._lastPauseTime))
                 ) {
                     // If the song was paused within the last 10 minutes, the score cannot be verified
                     if (this._pauseTime - this._lastPauseTime < 600) {
@@ -778,21 +803,26 @@ export class Sniffer {
                     }
                 }
             } else {
+                // The menu can close before time advances. A repeated active sample alone is not a pause.
+                if (hasMenuSignal && !this._isPaused && timerStalled) {
+                    this._maybePaused = false;
+                    this._pauseTimer = 0;
+                    return;
+                }
+                if (this._isPaused && approxEqual(songTime, this._pauseTime)) {
+                    return;
+                }
+
                 // If the song was paused we need to update the progress timer (the game rewinds slightly)
                 if (this._isPaused) {
                     this._pausedInLast10Minutes = true;
                     logMessage('SONG RESUMED');
 
-                    // Subtract the time we waited to ensure the song was paused
-                    // It takes 1 refresh to unpause so also subtract the refresh rate
-                    this._progressTimer -= Sniffer.pauseThreshold + Sniffer.refreshRate;
-
                     // Save the last pause time
                     this._lastPauseTime = this._pauseTime;
 
-                    // Ensure that the progress timer and previous song time are within 0.3 second of each other
-                    // This prevents users from rewinding or fast forwarding the song
-                    if (approxEqual(this._progressTimer / 1000, previousSongTime, 0.3)) {
+                    // Compare against pause entry: Rocksmith can rewind before the overlay byte clears.
+                    if (approxEqual(this._progressTimer / 1000, this._pauseTime, 0.3)) {
                         this._progressTimer = songTime * 1000;
                     } else {
                         this.setVerificationState(
@@ -803,7 +833,7 @@ export class Sniffer {
                     }
 
                     // If the user enters riff repeater, total notes will be reset to 0
-                    if (totalNotes < previousTotalNotes) {
+                    if (totalNotes < this._pauseNoteCount) {
                         this.setVerificationState(
                             VerificationState.Unverified,
                             'The user entered riff repeater.\n' +
