@@ -24,7 +24,7 @@ export function TeamPage() {
         <div className="team-support-actions">
             <button className="team-support" type="button" aria-haspopup="dialog"
                 onClick={openSupport}>
-                Support Rock Buddy!
+                Support RS Leaderboards!
             </button>
         </div>
     </main>;

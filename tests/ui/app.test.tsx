@@ -103,15 +103,15 @@ test('one authenticated app survives navigation and logout without reinitializin
     assert.ok(!screen.queryByRole('link', { name: 'Support' }));
     const searchInput = screen.getByRole('textbox', { name: 'Search songs' });
     fireEvent.change(searchInput, { target: { value: 'Nirvana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Support Rock Buddy' }));
-    await screen.findByRole('dialog', { name: 'Support Rock Buddy' });
+    fireEvent.click(screen.getByRole('button', { name: 'Support RS Leaderboards' }));
+    await screen.findByRole('dialog', { name: 'Support RS Leaderboards' });
     assert.ok(!screen.queryByRole('heading', { name: 'Team Members' }));
     assert.ok(searchInput.isConnected);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     assert.ok(screen.getByRole('textbox', { name: 'Search songs' }) === searchInput);
     assert.equal((searchInput as HTMLInputElement).value, 'Nirvana');
     fireEvent.click(screen.getByRole('link', { name: 'Team' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Support Rock Buddy!' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Support RS Leaderboards!' }));
     await screen.findByRole('button', { name: 'Continue to PayPal' });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await screen.findByRole('heading', { name: 'Team Members' });

@@ -51,7 +51,7 @@ test('support opens the donation overlay on the current route without losing its
     fixture();
     render(<Preview />);
     await screen.findByRole('dialog');
-    fireEvent.click(screen.getByRole('button', { name: 'Support Rock Buddy!' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Support RS Leaderboards!' }));
     assert.ok(!screen.queryByRole('dialog'));
     assert.ok(screen.getByText('/search?path=lead&support=1'));
 });

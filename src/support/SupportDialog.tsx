@@ -17,7 +17,7 @@ export function SupportOverlay() {
 
 // Keep the support form inside the app and leave PayPal approval to the browser.
 export function SupportDialog({ onClose }: { onClose: () => void }) {
-    return <Modal title="Support Rock Buddy" className="support-dialog" onClose={onClose} dismissOnBackdrop
+    return <Modal title="Support RS Leaderboards" className="support-dialog" onClose={onClose} dismissOnBackdrop
         titleAccessory={<img className="support-title-emote" src="../images/peepoLove.png" alt="" width={28} height={28} />}>
         <SupportForm />
     </Modal>;
@@ -86,8 +86,8 @@ export function SupportForm() {
 
     return (
         <div className="support-page">
-            <p className="support-thanks">Community support makes Rock Buddy possible. Thank you for being part of it!</p>
-            <p className="support-thanks">You can support Rock Buddy with a one-time or monthly donation.</p>
+            <p className="support-thanks">Community support makes RS Leaderboards possible. Thank you for being part of it!</p>
+            <p className="support-thanks">You can make a one-time or monthly donation through PayPal.</p>
             {environment?.sandbox && <p id="sandbox-note" className="sandbox-note">PayPal sandbox · No real payments</p>}
 
             <form id="support-form" onSubmit={startCheckout}>

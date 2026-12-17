@@ -220,12 +220,12 @@ test('Team opens support in a dialog, preserves the page and restores focus on c
     let checkouts = 0;
     setApi({ supportInfo: async () => ({ sandbox: true }), startSupportCheckout: async () => { checkouts++; } });
     render(<MemoryRouter initialEntries={['/team']}><TeamPage /><SupportOverlay /></MemoryRouter>);
-    const trigger = screen.getByRole('button', { name: 'Support Rock Buddy!' });
+    const trigger = screen.getByRole('button', { name: 'Support RS Leaderboards!' });
     const team = screen.getByRole('heading', { name: 'Team Members' });
     assert.ok(!screen.queryByText(/Community support makes/));
     trigger.focus();
     fireEvent.click(trigger);
-    let dialog = screen.getByRole('dialog', { name: 'Support Rock Buddy' });
+    let dialog = screen.getByRole('dialog', { name: 'Support RS Leaderboards' });
     await waitFor(() => assert.equal((within(dialog).getByRole('button', { name: 'Continue to PayPal' }) as HTMLButtonElement).disabled, false));
     assert.ok(within(dialog).getByText(/one-time or monthly donation/));
     assert.ok(team.isConnected);
