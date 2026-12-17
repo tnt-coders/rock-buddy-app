@@ -1,7 +1,7 @@
 const { createHash } = require('node:crypto');
 
 const HOSTS = Object.freeze({
-    production: 'https://rock-buddy.com',
+    production: 'https://rsleaderboards.com',
     staging: 'https://rock-buddy-site-staging.tntmusicstudios-c64.workers.dev',
     beta: 'https://rock-buddy-site-rehearsal.tntmusicstudios-c64.workers.dev',
     local: 'http://localhost:8787',
@@ -26,7 +26,8 @@ function resolveBackend(args = [], packagedBackend = "production") {
         url.pathname !== '/' || url.search || url.hash) {
         throw new Error('The backend must be an HTTP(S) origin without credentials, path, or query.');
     }
-    const host = url.origin;
+    // Existing shortcuts may select the former production URL explicitly.
+    const host = url.origin === 'https://rock-buddy.com' ? HOSTS.production : url.origin;
 
     // Keep rehearsal and staging installers locked to their intended backend.
     if (packagedBackend === "staging" && host !== HOSTS.staging) {

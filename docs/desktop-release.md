@@ -263,7 +263,7 @@ Retries reuse the same state. The `name="state"` input is part of this integrati
 a website change that removes it will fail closed until the desktop is updated.
 
 Beta/staging use the staging support backend and allow only sandbox PayPal approval
-URLs. Production uses rock-buddy.com and allows only live PayPal approval URLs.
+URLs. Production uses rsleaderboards.com and allows only live PayPal approval URLs.
 Only PayPal approval and subscription management open in the default browser.
 Payment confirmation remains on the website's return page; opening PayPal never
 marks a payment successful in the desktop. All PayPal credentials stay on the

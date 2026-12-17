@@ -88,7 +88,7 @@ test('source, staging, and redirected installs never enable an update feed', () 
 });
 
 test('test builds open sandbox support while normal installs reuse the live website', () => {
-    assert.equal(supportUrl(HOSTS.production,HOSTS),'https://rock-buddy.com/support');
+    assert.equal(supportUrl(HOSTS.production,HOSTS),'https://rsleaderboards.com/support');
     assert.equal(supportUrl(HOSTS.beta,HOSTS),HOSTS.staging+'/support');
     assert.equal(supportUrl(HOSTS.staging,HOSTS),HOSTS.staging+'/support');
 });
