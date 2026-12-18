@@ -22,7 +22,6 @@ export function SupportWelcome({ enabled, onFinished }: { enabled: boolean; onFi
     if (state !== 'open') return null;
     return <Modal title="Thank you for being part of the RS Leaderboards community!"
         className="support-welcome" onClose={dismiss} dismissOnBackdrop>
-        <img className="support-welcome-logo" src="../images/icon-256x256.png" alt="RS Leaderboards" width={88} height={88} />
         <p>Musicians like you make RS Leaderboards possible. Thank you for playing, sharing your scores, and helping us improve the app!</p>
         <p>If you’d like to help cover hosting and development costs, you can make a one-time or monthly donation through PayPal.</p>
         <div className="support-welcome-actions">

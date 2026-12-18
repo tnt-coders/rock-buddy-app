@@ -111,7 +111,6 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             <p>
                 <Link to={signup ? '/login' : '/signup'}>{signup ? 'Log In' : 'Sign Up'}</Link>
             </p>
-            <img className="rockbuddy" src="../images/rock-buddy.png" alt="RS Leaderboards" />
         </main>
     );
 }

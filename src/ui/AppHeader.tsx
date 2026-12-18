@@ -50,7 +50,6 @@ export function AppHeader({ compact = false, children }: { compact?: boolean; ch
     return (
         <nav className="navtop" aria-label="Main navigation">
             <Link className="header-brand" to="/sniffer">
-                <img src="../images/icon-256x256.png" width={28} height={28} alt="" />
                 <span className="header-title">RS Leaderboards</span>
             </Link>
             {links.map((name) => (

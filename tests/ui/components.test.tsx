@@ -212,7 +212,8 @@ test('header navigates inside React and updates the active link', async () => {
     assert.equal(screen.getByRole('link', { name: 'Search' }).getAttribute('aria-current'), null);
     const brand = screen.getByRole('link', { name: 'RS Leaderboards' });
     assert.equal(brand.getAttribute('href'), '/sniffer');
-    fireEvent.click(brand.querySelector('img')!);
+    assert.equal(brand.querySelector('img'), null);
+    fireEvent.click(brand);
     await waitFor(() => assert.equal(screen.getByRole('link', { name: 'Sniffer' }).getAttribute('aria-current'), 'page'));
 });
 

@@ -172,17 +172,10 @@ body {
     outline-offset: 2px;
 }
 .navtop .header-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     margin-inline-end: 10px;
     flex-shrink: 0;
     color: var(--header-text);
     text-decoration: none;
-}
-.header-brand img {
-    display: block;
-    object-fit: contain;
 }
 .header-title {
     font-weight: bold;
@@ -452,10 +445,6 @@ fieldset {
     display: flex;
     flex-direction: column;
     gap: 8px;
-}
-.rockbuddy {
-    max-width: 200px;
-    margin-top: 20px;
 }
 .center-page {
     margin: 40px auto;
@@ -806,9 +795,6 @@ fieldset {
 }
 .king {
     width: fit-content;
-}
-.rank-card img {
-    max-height: 80px;
 }
 /* Keep the four paths balanced instead of leaving Bass alone on a second row. */
 @media (max-width: 959px) {
