@@ -425,7 +425,7 @@ export class Sniffer {
                     this._rocksnifferTimeoutCounter += Rocksniffer.timeout;
                     if (this._rocksnifferTimeoutCounter > Sniffer.rocksnifferTimeout) {
                         const timeoutError = new Error(
-                            'Waiting for RockSniffer. Check that .NET 8 is installed and no other application is using port 9002, then restart Rock Buddy.',
+                            'Waiting for RockSniffer. Check that .NET 8 is installed and no other application is using port 9002, then restart RS Leaderboards.',
                         );
                         this.showError(timeoutError);
                     }
@@ -742,7 +742,7 @@ export class Sniffer {
                 return;
             }
 
-            // Rock Buddy was started during a song (score cannot be verified)
+            // RS Leaderboards was started during a song (score cannot be verified)
             if (approxEqual(this._progressTimer, 0)) {
                 logMessage('LEADERBOARD SNIFFER WAS ENTERED MID SONG');
                 this.setVerificationState(
@@ -900,7 +900,7 @@ export class Sniffer {
                 const errorMessage =
                     'The total number of notes in the arrangement is unknown.\n' +
                     '\n' +
-                    'This should never happen. If you get this error please report the issue in the Rock Buddy Discord server and send a log file.';
+                    'This should never happen. If you get this error please report the issue in the RS Leaderboards Discord server and send a log file.';
                 this.setVerificationState(VerificationState.Unverified, errorMessage);
             }
 

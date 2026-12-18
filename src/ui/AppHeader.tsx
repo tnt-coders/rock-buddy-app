@@ -20,7 +20,7 @@ export function HeaderAccount() {
             await logout();
         } catch {
             // The session has already closed, so report storage failures outside that screen.
-            window.api.error('You are signed out, but Rock Buddy could not remove your saved login. It may sign you in again when reopened.');
+            window.api.error('You are signed out, but RS Leaderboards could not remove your saved login. It may sign you in again when reopened.');
         } finally {
             signingOut.current = false;
         }
@@ -51,7 +51,7 @@ export function AppHeader({ compact = false, children }: { compact?: boolean; ch
         <nav className="navtop" aria-label="Main navigation">
             <Link className="header-brand" to="/sniffer">
                 <img src="../images/icon-256x256.png" width={28} height={28} alt="" />
-                <span className="header-title">Rock Buddy</span>
+                <span className="header-title">RS Leaderboards</span>
             </Link>
             {links.map((name) => (
                 <Fragment key={name}>

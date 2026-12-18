@@ -44,7 +44,7 @@ const backendClient = createBackendClient(host, {
     onScoreVersionRequired: version => broadcast('score-version-required', version),
 });
 const isCommunityBeta = packageInfo.rockBuddyBackend === 'beta';
-const betaNotice = 'Rock Buddy Beta — Test scores and account changes stay here and will be discarded after testing.';
+const betaNotice = 'RS Leaderboards Beta — Test scores and account changes stay here and will be discarded after testing.';
 
 // Keep beta credentials and preferences separate even when launched from a shortcut.
 if (isCommunityBeta) {
@@ -165,7 +165,7 @@ function init() {
     purgeOldLogs();
 
     logMessage("");
-    logMessage("Rock Buddy v" + currentVersion + " starting");
+    logMessage("RS Leaderboards v" + currentVersion + " starting");
     logMessage("");
 
     // Set Steam user data path to the system default location
@@ -330,7 +330,7 @@ function createWindow() {
 
     // Keep every page visibly labeled, including login and account screens.
     if (isCommunityBeta) {
-        const title = `Rock Buddy Beta v${currentVersion}`;
+        const title = `RS Leaderboards Beta v${currentVersion}`;
         win.setTitle(title);
         win.on('page-title-updated', event => {
             event.preventDefault();
@@ -755,7 +755,7 @@ function createWindow() {
         if (isDev) {
             dialog.showMessageBox({
                 type: 'warning',
-                message: "Addons folder doesn't exist until Rock Buddy installer is run.",
+                message: "Addons folder doesn't exist until the desktop installer is run.",
                 buttons: ['OK']
             });
             return;

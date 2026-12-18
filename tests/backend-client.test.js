@@ -41,6 +41,15 @@ test('handled 400s and invalid login tokens preserve their existing API messages
     }
 });
 
+test('legacy update instructions use the desktop name and keep the download link', async () => {
+    const error = 'Update required. Install Rock Buddy 1.13.0 or later.\nhttps://example.invalid/download';
+    const client = createBackendClient(host, {
+        fetchImpl: async () => Response.json({ error, code: 'UPDATE_REQUIRED', minimum_version: '1.13.0' }, { status: 409 }),
+    });
+    assert.equal((await client.post(url, {})).error,
+        'Update required. Install RS Leaderboards 1.13.0 or later.\nhttps://example.invalid/download');
+});
+
 test('credentials cannot be forwarded to a different host and redirects are disabled', async () => {
     let called = false;
     const client = createBackendClient(host, {fetchImpl: async (_url, options) => {

@@ -1,7 +1,7 @@
 {
     "name": "rock-buddy",
     "version": "1.12.0-beta1",
-    "description": "Rock Buddy",
+    "description": "RS Leaderboards",
     "main": "./src/main.js",
     "scripts": {
         "build": "python pre_build.py && node tooling/clean-renderer.cjs && tsc && webpack --mode=development",

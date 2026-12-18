@@ -19,7 +19,7 @@ function resolveBackend(args = [], packagedBackend = "production") {
     const selected = selectors[0] || `--backend=${packagedBackend}`;
     const name = selected.startsWith('--backend=') ? selected.slice(10) : null;
     if (name !== null && !Object.hasOwn(HOSTS, name)) {
-        throw new Error('Unknown Rock Buddy backend.');
+        throw new Error('Unknown RS Leaderboards backend.');
     }
     const url = new URL(name === null ? selected : HOSTS[name]);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password ||
@@ -31,10 +31,10 @@ function resolveBackend(args = [], packagedBackend = "production") {
 
     // Keep rehearsal and staging installers locked to their intended backend.
     if (packagedBackend === "staging" && host !== HOSTS.staging) {
-        throw new Error("Rock Buddy Staging only connects to staging.");
+        throw new Error("RS Leaderboards Staging only connects to staging.");
     }
     if (packagedBackend === "beta" && host !== HOSTS.beta) {
-        throw new Error("Rock Buddy Beta only connects to the beta test backend.");
+        throw new Error("RS Leaderboards Beta only connects to the beta test backend.");
     }
 
     // Preserve the regular app store and isolate every other origin in its own store.

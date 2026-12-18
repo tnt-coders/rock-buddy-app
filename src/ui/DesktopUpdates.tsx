@@ -50,9 +50,9 @@ function UpdateDialog({ state, onLater, minimum }: {
 
         try {
             const result = await window.api.installDesktopUpdate();
-            if (!result) setError('Could not restart Rock Buddy. Please try again.');
+            if (!result) setError('Could not restart RS Leaderboards. Please try again.');
         } catch {
-            setError('Could not restart Rock Buddy. Please try again.');
+            setError('Could not restart RS Leaderboards. Please try again.');
         } finally {
             busy.current = false;
             setPending(false);
@@ -74,10 +74,10 @@ function UpdateDialog({ state, onLater, minimum }: {
                 if (event.key === 'Escape') event.preventDefault();
             }}
         >
-            <h2 id="update-title">{minimum ? 'Update required' : `Rock Buddy ${state.version} is ready`}</h2>
+            <h2 id="update-title">{minimum ? 'Update required' : `RS Leaderboards ${state.version} is ready`}</h2>
             <p id="update-description">
-                {minimum && `Score submissions require Rock Buddy ${minimum} or later. `}
-                Restart to install the update. Rock Buddy may take a few seconds to reopen after installation.
+                {minimum && `Score submissions require RS Leaderboards ${minimum} or later. `}
+                Restart to install the update. RS Leaderboards may take a few seconds to reopen after installation.
             </p>
             {message && <p role="status">{message}</p>}
             <div className="update-actions">
@@ -110,7 +110,7 @@ export function DesktopVersion() {
     return (
         <>
             <button className="desktop-version text-button" onClick={() => setShowChangelog(true)}
-                aria-label={`Changelog for Rock Buddy ${version}`} aria-haspopup="dialog" title="Changelog">
+                aria-label={`Changelog for RS Leaderboards ${version}`} aria-haspopup="dialog" title="Changelog">
                 v{version}
             </button>
             {showChangelog && <Changelog version={version} onClose={() => setShowChangelog(false)} />}
@@ -156,13 +156,13 @@ export function DesktopUpdates() {
                 <button className="header-update update-ready" onClick={() => {
                     if (ready) reopen();
                     else void window.api.openExternalLink(latestDesktopRelease);
-                }} title={`Score submissions require Rock Buddy ${minimum} or later`}>
+                }} title={`Score submissions require RS Leaderboards ${minimum} or later`}>
                     <UpdateIcon kind="download" />Update required
                 </button>
             )}
             {!minimum && ready && !showDialog && (
                 <button className="header-update update-ready" onClick={reopen}
-                    title={`Rock Buddy ${state.version} is ready to install`} aria-haspopup="dialog">
+                    title={`RS Leaderboards ${state.version} is ready to install`} aria-haspopup="dialog">
                     <UpdateIcon kind="restart" />Update ready
                 </button>
             )}

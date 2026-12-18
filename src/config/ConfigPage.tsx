@@ -399,7 +399,7 @@ function ConfigForm({ initial, reload }: { initial: ConfigData; reload: () => vo
                     <fieldset disabled={action.pending} aria-busy={pendingSaves > 0}>
                         {popup === 'reader' ? (
                             <>
-                                <p>Restart Rock Buddy for reader settings to take effect.</p>
+                                <p>Restart RS Leaderboards for reader settings to take effect.</p>
                                 {checkbox('discord_rich_presence', 'Discord Rich Presence')}
                                 <h3>Advanced Settings</h3>
                                 {checkbox(

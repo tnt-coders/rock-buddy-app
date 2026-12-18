@@ -121,7 +121,7 @@ function Shell() {
     useEffect(() => {
         let mounted = true;
         void window.api.getVersion().then((version) => {
-            if (mounted) document.title = `Rock Buddy v${version}`;
+            if (mounted) document.title = `RS Leaderboards v${version}`;
         });
         return () => {
             mounted = false;

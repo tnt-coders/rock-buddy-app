@@ -52,7 +52,7 @@ function OverlayPage({ userId }: { userId: number }) {
             {error && <p role="alert">{error}</p>}
             <ul className="whats-new-details">
                 <li><strong>Right-click</strong> to change the font, size, or background.</li>
-                <li><strong>Drag to move</strong> the overlay. Rock Buddy saves one position for browsing songs and another for playing or paused.</li>
+                <li><strong>Drag to move</strong> the overlay. RS Leaderboards saves one position for browsing songs and another for playing or paused.</li>
             </ul>
         </>
     );
@@ -79,7 +79,7 @@ export function WhatsNew({ userId }: { userId: number }) {
                         <strong>B Standard</strong>
                         <span>B · E · A · D · G · B · E</span>
                     </div>
-                    <p className="whats-new-lead">Rock Buddy now reads RS Extended Range charts for <strong>seven- and eight-string guitar</strong> and <strong>five- and six-string bass</strong>.</p>
+                    <p className="whats-new-lead">RS Leaderboards now reads RS Extended Range charts for <strong>seven- and eight-string guitar</strong> and <strong>five- and six-string bass</strong>.</p>
                     <p className="whats-new-note"><strong>Requires</strong> the September 2022 Steam build of Rocksmith 2014 Remastered. The mod is unavailable for Learn &amp; Play.</p>
                     <a href={extendedRangeUrl} onClick={event => {
                         event.preventDefault();

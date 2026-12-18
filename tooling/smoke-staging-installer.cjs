@@ -138,7 +138,7 @@ const product = beta ? 'Beta' : 'Staging';
             assert.equal(response.result.result.value.notice, undefined, 'The header no longer shows a Beta badge');
             const windowTitle = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
                 `(Get-Process -Id ${child.pid}).MainWindowTitle`], { encoding: 'utf8' });
-            assert.match(windowTitle.stdout, /Rock Buddy Beta v\d+\.\d+\.\d+-beta\d+/);
+            assert.match(windowTitle.stdout, /RS Leaderboards Beta v\d+\.\d+\.\d+-beta\d+/);
         }
         assert.equal(response.result.result.value.sentinel, production ? true : null);
         for (const config of response.result.result.value.detected) {

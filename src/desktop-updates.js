@@ -22,10 +22,10 @@ function createDesktopUpdates(updater, { version, allowBeta, canInstall, onState
     // Keep an already downloaded update available if the restart attempt fails.
     function failed() {
         if (state.status === 'installing') {
-            publish({ status: 'ready', message: 'Could not restart Rock Buddy. Please try again.' });
+            publish({ status: 'ready', message: 'Could not restart RS Leaderboards. Please try again.' });
             return;
         }
-        publish({ status: 'error', message: 'Could not update Rock Buddy. Try again later.' });
+        publish({ status: 'error', message: 'Could not update RS Leaderboards. Try again later.' });
     }
 
     updater.autoDownload = false;
@@ -37,7 +37,7 @@ function createDesktopUpdates(updater, { version, allowBeta, canInstall, onState
     updater.on('update-not-available', () => {
         // Stable-only checks cannot confirm that no newer beta exists.
         onLatest(checkedBetas && allowBeta());
-        publish({ status: 'idle', message: 'Rock Buddy is up to date.', version: null, percent: 0 });
+        publish({ status: 'idle', message: 'RS Leaderboards is up to date.', version: null, percent: 0 });
     });
 
     updater.on('update-available', info => {
@@ -82,11 +82,11 @@ function createDesktopUpdates(updater, { version, allowBeta, canInstall, onState
                 publish({ message: 'Finish playing and wait for score uploads before restarting.' });
                 return state;
             }
-            publish({ status: 'installing', message: 'Restarting Rock Buddy…' });
+            publish({ status: 'installing', message: 'Restarting RS Leaderboards…' });
             updater.quitAndInstall(false, true);
         } catch {
             // Keep the downloaded update available after an installation failure.
-            publish({ status: 'ready', message: 'Could not restart Rock Buddy. Please try again.' });
+            publish({ status: 'ready', message: 'Could not restart RS Leaderboards. Please try again.' });
         }
         finally { installing = false; }
         return state;

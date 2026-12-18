@@ -1,6 +1,6 @@
 const semver = require('semver');
 
-const CONNECTION_MESSAGE = 'Rock Buddy cannot reach the server. Check your connection and try again.';
+const CONNECTION_MESSAGE = 'RS Leaderboards cannot reach the server. Check your connection and try again.';
 
 // Keep network failures consistent across pages without retrying account or score writes.
 function createBackendClient(host, {
@@ -25,7 +25,7 @@ function createBackendClient(host, {
     async function post(url, data) {
         const destination = new URL(url);
         if (destination.origin !== host || !destination.pathname.startsWith('/api/') || destination.username || destination.password) {
-            return { error: 'This request does not belong to the selected Rock Buddy server.' };
+            return { error: 'This request does not belong to the selected RS Leaderboards server.' };
         }
 
         // Pause requests during the shared cooldown without queuing writes for later.
@@ -58,6 +58,10 @@ function createBackendClient(host, {
             setConnected(true);
             if (response.status === 409 && result.code === 'UPDATE_REQUIRED' && semver.valid(result.minimum_version)) {
                 onScoreVersionRequired(result.minimum_version);
+            }
+            // Older API responses embed the original product name in update instructions.
+            if (typeof result.error === 'string' && (result.code === 'UPDATE_REQUIRED' || result.error.startsWith('Version mismatch.'))) {
+                result.error = result.error.replace('Rock Buddy', 'RS Leaderboards');
             }
             if (!response.ok && !result.error) return { error: `The server rejected this request (${response.status}).` };
             return result;

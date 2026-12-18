@@ -185,7 +185,7 @@ test('required score versions use the installer or the official release page', a
 
     updates.emit({ status: 'ready', version: '1.13.0', message: 'Update ready.' });
     const dialog = screen.getByRole('alertdialog', { name: 'Update required' });
-    assert.match(dialog.textContent || '', /Score submissions require Rock Buddy 1.13.0 or later/);
+    assert.match(dialog.textContent || '', /Score submissions require RS Leaderboards 1.13.0 or later/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restart later' }));
 
     required.emit('1.14.0');
@@ -193,7 +193,7 @@ test('required score versions use the installer or the official release page', a
 });
 
 test('header navigates inside React and updates the active link', async () => {
-    setApi({ getBetaNotice: async () => 'Rock Buddy Beta: test changes will be discarded.' });
+    setApi({ getBetaNotice: async () => 'RS Leaderboards Beta: test changes will be discarded.' });
     render(
         <MemoryRouter initialEntries={['/search']}>
             <ThemeProvider><AppHeader /></ThemeProvider>
@@ -210,7 +210,7 @@ test('header navigates inside React and updates the active link', async () => {
         ),
     );
     assert.equal(screen.getByRole('link', { name: 'Search' }).getAttribute('aria-current'), null);
-    const brand = screen.getByRole('link', { name: 'Rock Buddy' });
+    const brand = screen.getByRole('link', { name: 'RS Leaderboards' });
     assert.equal(brand.getAttribute('href'), '/sniffer');
     fireEvent.click(brand.querySelector('img')!);
     await waitFor(() => assert.equal(screen.getByRole('link', { name: 'Sniffer' }).getAttribute('aria-current'), 'page'));
@@ -412,7 +412,7 @@ test('the version opens bundled current and historical release notes without net
         onUpdateState: () => () => {},
     });
     render(<Footer><DesktopVersion /></Footer>);
-    const version = await screen.findByRole('button', { name: 'Changelog for Rock Buddy 1.12.0-beta5' });
+    const version = await screen.findByRole('button', { name: 'Changelog for RS Leaderboards 1.12.0-beta5' });
     assert.ok(!screen.queryByRole('dialog'));
 
     fireEvent.click(version);
@@ -443,14 +443,14 @@ test('changelog checks report results and failures without duplicate requests or
         checkDesktopUpdate: async () => { checks++; return response.promise; },
     });
     render(<DesktopVersion />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Changelog for Rock Buddy 1.12.0-beta5' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Changelog for RS Leaderboards 1.12.0-beta5' }));
     const check = await screen.findByRole('button', { name: 'Check for updates' }) as HTMLButtonElement;
     await waitFor(() => assert.equal(check.disabled, false));
 
     act(() => { fireEvent.click(check); fireEvent.click(check); });
     assert.equal(checks, 1);
     assert.equal(check.disabled, true);
-    updates.emit({ status: 'idle', message: 'Rock Buddy is up to date.' });
+    updates.emit({ status: 'idle', message: 'RS Leaderboards is up to date.' });
     await act(async () => response.resolve({}));
     assert.match(screen.getByRole('status').textContent || '', /up to date/);
     assert.equal(check.disabled, false);
