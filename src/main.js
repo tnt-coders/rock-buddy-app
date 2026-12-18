@@ -873,7 +873,7 @@ let supportSession = null;
 // Require an open bundled support dialog and reset checkout state for each new dialog session.
 function supportClient(event, session) {
     if (!isSupportLocation(event.senderFrame?.url || 'about:blank', appPage)) {
-        throw new Error('Open Support Rock Buddy first.');
+        throw new Error('Open Support RS Leaderboards first.');
     }
     if (session && session !== supportSession) {
         supportSession = session;
