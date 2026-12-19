@@ -44,7 +44,8 @@ test('test and production installers have separate feeds and keep their establis
         assert.equal(official.nsis.shortcutName, official.productName);
         assert.equal(official.nsis.uninstallDisplayName, official.productName);
         assert.equal(official.artifactName, 'RS-Leaderboards-${version}-${arch}-Setup.${ext}');
-        assert.equal(official.win.executableName, 'rock-buddy');
+        assert.equal(official.win.executableName, 'RS Leaderboards');
+        assert.equal(official.nsis.include, 'tooling/shortcut-migration.nsh');
         assert.equal(official.extraMetadata.name, 'rock-buddy');
     }
     assert.equal(production.extraMetadata.rockBuddyBackend,'production');

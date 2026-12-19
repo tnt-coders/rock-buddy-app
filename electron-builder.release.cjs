@@ -5,17 +5,16 @@ const beta = target === 'beta';
 
 const productName = beta ? 'RS Leaderboards Beta' : base.productName;
 
-// Keep the package and executable names stable for settings and in-place upgrades.
-// NSIS uses the registered shortcut name to rename existing links on update.
+// Keep the package identity for in-place upgrades and existing profiles.
+// The official Windows executable follows the product name.
 module.exports = {
     ...base,
     extends: null,
     productName,
     ...(beta ? { appId: 'com.rockbuddy.beta' } : {}),
     win: {
-        ...base.win,
         target: [{ target: 'nsis', arch: ['x64'] }],
-        ...(beta ? { executableName: 'RockBuddyBeta' } : {}),
+        executableName: beta ? 'RockBuddyBeta' : productName,
     },
     artifactName: beta ? 'RS-Leaderboards-Beta-${version}-${arch}-Setup.${ext}' : 'RS-Leaderboards-${version}-${arch}-Setup.${ext}',
     extraMetadata: {

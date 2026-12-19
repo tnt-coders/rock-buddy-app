@@ -76,9 +76,9 @@ const product = beta ? 'Beta' : 'Staging';
     cipher.setAutoPadding(false);
     fs.writeFileSync(path.join(remote, 'LocalProfiles.json'), Buffer.concat([Buffer.alloc(20), cipher.update(padded), cipher.final()]));
     fs.writeFileSync(path.join(remote, 'ci-profile_PRFLDB'), 'synthetic profile placeholder');
-    // These are the on-disk upgrade targets. The visible shortcut names are checked separately.
-    const executable = path.join(install, production ? 'rock-buddy.exe' : `RockBuddy${product}.exe`);
+    const executable = path.join(install, production ? 'RS Leaderboards.exe' : `RockBuddy${product}.exe`);
     if (production) {
+        assert.ok(!fs.existsSync(path.join(install, 'rock-buddy.exe')), 'No legacy executable');
         const branding = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
             $ErrorActionPreference = 'Stop'
             if ((Get-Item -LiteralPath $env:SMOKE_INSTALLER).VersionInfo.ProductName -cne 'RS Leaderboards') {
