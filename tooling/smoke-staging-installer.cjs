@@ -87,16 +87,22 @@ const product = beta ? 'Beta' : 'Staging';
             foreach ($folder in 'DesktopDirectory', 'Programs') {
                 $dir = [Environment]::GetFolderPath($folder)
                 $link = Join-Path $dir 'RS Leaderboards.lnk'
-                if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $env:SMOKE_EXE) {
-                    throw "Missing or incorrect shortcut at $link"
-                }
+                if (!(Test-Path -LiteralPath $link)) { throw "Missing shortcut at $link" }
                 if (Test-Path -LiteralPath (Join-Path $dir 'rock-buddy.lnk')) { throw "Legacy shortcut in $dir" }
+                $shell.CreateShortcut($link).TargetPath
             }
         `], {
-            timeout: 15000, stdio: 'inherit',
-            env: { ...process.env, SMOKE_INSTALLER: path.join(out, installers[0]), SMOKE_EXE: executable },
+            timeout: 15000, encoding: 'utf8',
+            env: { ...process.env, SMOKE_INSTALLER: path.join(out, installers[0]) },
         });
-        assert.equal(branding.status, 0, 'Check Windows installer name and both shortcut targets');
+        assert.equal(branding.status, 0, branding.stderr || branding.error?.message);
+        // Windows can expand the short path in TEMP when resolving a shortcut.
+        const targets = branding.stdout.trim().split(/\r?\n/);
+        assert.equal(targets.length, 2);
+        for (const target of targets) {
+            console.log('Checking RS Leaderboards shortcut', target, 'against', executable);
+            assert.equal(fs.realpathSync.native(target), fs.realpathSync.native(executable));
+        }
     }
     // Load the native window tracker from the installed ASAR with Electron's Node runtime.
     const windowTracker = spawnSync(executable, [
