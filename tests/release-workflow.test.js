@@ -36,7 +36,17 @@ test('test and production installers have separate feeds and keep their establis
     assert.equal(beta.extraMetadata.name,'rock-buddy-beta');
     assert.equal(beta.publish.channel,'beta');
     assert.match(beta.publish.url,/Jamesllllllllll\/rock-buddy-app\/releases\/download\/desktop-beta/);
-    assert.equal(production.extraMetadata.name,'rock-buddy');
+    assert.equal(beta.productName, 'RS Leaderboards Beta');
+    assert.equal(beta.nsis.shortcutName, beta.productName);
+    assert.equal(beta.win.executableName, 'RockBuddyBeta');
+    for (const official of [production, officialBeta]) {
+        assert.equal(official.productName, 'RS Leaderboards');
+        assert.equal(official.nsis.shortcutName, official.productName);
+        assert.equal(official.nsis.uninstallDisplayName, official.productName);
+        assert.equal(official.artifactName, 'RS-Leaderboards-${version}-${arch}-Setup.${ext}');
+        assert.equal(official.win.executableName, 'rock-buddy');
+        assert.equal(official.extraMetadata.name, 'rock-buddy');
+    }
     assert.equal(production.extraMetadata.rockBuddyBackend,'production');
     assert.equal(production.publish.owner,'tnt-coders');
     assert.equal(production.appId,require('../package.json').build.appId);

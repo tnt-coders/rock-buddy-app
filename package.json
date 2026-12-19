@@ -49,6 +49,10 @@
         "webpack-cli": "^6.0.1"
     },
     "build": {
+        "productName": "RS Leaderboards",
+        "win": {
+            "executableName": "rock-buddy"
+        },
         "icon": "images/icon-256x256",
         "target": "nsis",
         "nsis": {

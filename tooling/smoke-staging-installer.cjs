@@ -77,6 +77,27 @@ const product = beta ? 'Beta' : 'Staging';
     fs.writeFileSync(path.join(remote, 'LocalProfiles.json'), Buffer.concat([Buffer.alloc(20), cipher.update(padded), cipher.final()]));
     fs.writeFileSync(path.join(remote, 'ci-profile_PRFLDB'), 'synthetic profile placeholder');
     const executable = path.join(install, production ? 'rock-buddy.exe' : `RockBuddy${product}.exe`);
+    if (production) {
+        const branding = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+            $ErrorActionPreference = 'Stop'
+            if ((Get-Item -LiteralPath $env:SMOKE_INSTALLER).VersionInfo.ProductName -cne 'RS Leaderboards') {
+                throw 'Incorrect installer product name'
+            }
+            $shell = New-Object -ComObject WScript.Shell
+            foreach ($folder in 'DesktopDirectory', 'Programs') {
+                $dir = [Environment]::GetFolderPath($folder)
+                $link = Join-Path $dir 'RS Leaderboards.lnk'
+                if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $env:SMOKE_EXE) {
+                    throw "Missing or incorrect shortcut at $link"
+                }
+                if (Test-Path -LiteralPath (Join-Path $dir 'rock-buddy.lnk')) { throw "Legacy shortcut in $dir" }
+            }
+        `], {
+            timeout: 15000, stdio: 'inherit',
+            env: { ...process.env, SMOKE_INSTALLER: path.join(out, installers[0]), SMOKE_EXE: executable },
+        });
+        assert.equal(branding.status, 0, 'Check Windows installer name and both shortcut targets');
+    }
     // Load the native window tracker from the installed ASAR with Electron's Node runtime.
     const windowTracker = spawnSync(executable, [
         '-e',

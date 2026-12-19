@@ -3,18 +3,21 @@ const target = process.env.ROCK_BUDDY_PACKAGE_TARGET || 'beta';
 if (!['beta', 'production-beta', 'production'].includes(target)) throw new Error('Choose beta, production-beta or production packaging.');
 const beta = target === 'beta';
 
-// Reuse the established identities so upgrades preserve installed settings and shortcuts.
+const productName = beta ? 'RS Leaderboards Beta' : base.productName;
+
+// Keep the package and executable names stable for settings and in-place upgrades.
+// NSIS uses the registered shortcut name to rename existing links on update.
 module.exports = {
     ...base,
     extends: null,
-    ...(beta ? {
-        appId: 'com.rockbuddy.beta',
-        productName: 'Rock Buddy Beta',
-        win: { target: [{ target: 'nsis', arch: ['x64'] }], executableName: 'RockBuddyBeta' },
-    } : {
-        win: { target: [{ target: 'nsis', arch: ['x64'] }] },
-    }),
-    artifactName: beta ? 'Rock-Buddy-Beta-${version}-${arch}-Setup.${ext}' : 'Rock-Buddy-${version}-${arch}-Setup.${ext}',
+    productName,
+    ...(beta ? { appId: 'com.rockbuddy.beta' } : {}),
+    win: {
+        ...base.win,
+        target: [{ target: 'nsis', arch: ['x64'] }],
+        ...(beta ? { executableName: 'RockBuddyBeta' } : {}),
+    },
+    artifactName: beta ? 'RS-Leaderboards-Beta-${version}-${arch}-Setup.${ext}' : 'RS-Leaderboards-${version}-${arch}-Setup.${ext}',
     extraMetadata: {
         name: beta ? 'rock-buddy-beta' : 'rock-buddy',
         rockBuddyBackend: beta ? 'beta' : 'production',
@@ -25,7 +28,7 @@ module.exports = {
         { from: '.generated/rocksniffer-release', to: 'RockSniffer' },
         ...base.extraFiles.slice(1),
     ],
-    nsis: { ...base.nsis, ...(beta ? { shortcutName: 'Rock Buddy Beta' } : {}), runAfterFinish: true },
+    nsis: { ...base.nsis, shortcutName: productName, uninstallDisplayName: productName, runAfterFinish: true },
     // Test updates have a dedicated feed, separate from all official desktop releases.
     publish: beta ? {
         provider: 'generic',
