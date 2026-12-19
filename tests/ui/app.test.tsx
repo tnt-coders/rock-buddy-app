@@ -13,6 +13,7 @@ import {
     waitFor,
 } from '@testing-library/react';
 import { App } from '../../src/ui/App';
+import { whatsNewSeenKey } from '../../src/ui/WhatsNew';
 import { useResource } from '../../src/ui/useResource';
 import { PageDataProvider } from '../../src/ui/PageData';
 import { usernameWaitMessage } from '../../src/ui/validation';
@@ -28,6 +29,7 @@ Object.assign(globalThis, {
 function mockApi() {
     const stored = new Map<string, any>([['auth_data', { user_id: 1, api_key: 'synthetic' }]]);
     stored.set('support_welcome_shown', true);
+    stored.set(whatsNewSeenKey, true);
     const calls: string[] = [];
     const stats = { overall: 1, lead: 1, rhythm: 0, bass: 0 };
     window.api = {
@@ -101,15 +103,15 @@ test('one authenticated app survives navigation and logout without reinitializin
     assert.ok(!screen.queryByRole('link', { name: 'Support' }));
     const searchInput = screen.getByRole('textbox', { name: 'Search songs' });
     fireEvent.change(searchInput, { target: { value: 'Nirvana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Support Rock Buddy' }));
-    await screen.findByRole('dialog', { name: 'Support Rock Buddy' });
+    fireEvent.click(screen.getByRole('button', { name: 'Support RS Leaderboards' }));
+    await screen.findByRole('dialog', { name: 'Support RS Leaderboards' });
     assert.ok(!screen.queryByRole('heading', { name: 'Team Members' }));
     assert.ok(searchInput.isConnected);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     assert.ok(screen.getByRole('textbox', { name: 'Search songs' }) === searchInput);
     assert.equal((searchInput as HTMLInputElement).value, 'Nirvana');
     fireEvent.click(screen.getByRole('link', { name: 'Team' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Support Rock Buddy!' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Support RS Leaderboards!' }));
     await screen.findByRole('button', { name: 'Continue to PayPal' });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await screen.findByRole('heading', { name: 'Team Members' });
@@ -540,3 +542,64 @@ for (const { locked, available, expected } of [
         }
     });
 }
+
+
+test('What’s new waits for the welcome and can enable the running overlay once per release batch', async () => {
+    const { stored } = mockApi();
+    stored.delete('support_welcome_shown');
+    stored.delete(whatsNewSeenKey);
+    const originalCreate = Sniffer.create;
+    let starts = 0;
+    const sent: unknown[] = [];
+    const links: string[] = [];
+    const state = {
+        song: { songID: 'chart', psarcFileHash: 'hash' },
+        gameStage: 'learnasong_songs',
+        paths: ['Lead'], path: 'lead', scoreRevision: 0,
+        leaderboard: { message: '', scores: [], mode: 'las' },
+    } as unknown as SnifferState;
+    Sniffer.create = async () => ({
+        getSnapshot: () => state,
+        subscribe: () => () => {},
+        start: () => { starts++; },
+        stop: () => {},
+    } as unknown as Sniffer);
+    window.api.setGameOverlay = line => { sent.push(line); };
+    window.api.openExternalLink = url => { links.push(url); };
+
+    try {
+        const app = <StrictMode><MemoryRouter initialEntries={['/search']}><App /></MemoryRouter></StrictMode>;
+        const view = render(app);
+        await screen.findByRole('dialog', { name: /thank you for being part/i });
+        assert.ok(!screen.queryByRole('dialog', { name: "What's new" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Maybe later' }));
+
+        await screen.findByRole('dialog', { name: "What's new" });
+        assert.ok(screen.getByText(/September 2022/));
+        fireEvent.click(screen.getByRole('link', { name: 'Visit the RS Extended Range website' }));
+        assert.deepEqual(links, ['https://someename.github.io/rs-extended-range/']);
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+        const toggle = await screen.findByRole('checkbox', { name: 'Enable in-game overlay' }) as HTMLInputElement;
+        await waitFor(() => assert.equal(toggle.disabled, false));
+        assert.equal(toggle.checked, false);
+        fireEvent.click(toggle);
+        await waitFor(() => {
+            assert.equal(stored.get('user_data.1.game_overlay'), true);
+            assert.equal(toggle.checked, true);
+            assert.deepEqual(sent.at(-1), {
+                text: 'Lead · no verified scores yet', tone: 'info', placement: 'browse', size: 'medium',
+            });
+        });
+        assert.equal(starts, 1);
+        fireEvent.click(screen.getByRole('button', { name: 'Looks good!' }));
+        assert.equal(stored.get(whatsNewSeenKey), true);
+
+        view.unmount();
+        await act(async () => { render(app); });
+        assert.ok(!screen.queryByRole('dialog', { name: "What's new" }));
+    } finally {
+        cleanup();
+        Sniffer.create = originalCreate;
+    }
+});

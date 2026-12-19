@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { createBackendClient } = require('../src/backend-client');
+const { createBackendClient, requiredScoreVersion } = require('../src/backend-client');
 const host = 'https://example.invalid';
 const url = host + '/api/data/sniffer_sync.php';
 
@@ -41,6 +41,15 @@ test('handled 400s and invalid login tokens preserve their existing API messages
     }
 });
 
+test('legacy update instructions use the desktop name and keep the download link', async () => {
+    const error = 'Update required. Install Rock Buddy 1.13.0 or later.\nhttps://example.invalid/download';
+    const client = createBackendClient(host, {
+        fetchImpl: async () => Response.json({ error, code: 'UPDATE_REQUIRED', minimum_version: '1.13.0' }, { status: 409 }),
+    });
+    assert.equal((await client.post(url, {})).error,
+        'Update required. Install RS Leaderboards 1.13.0 or later.\nhttps://example.invalid/download');
+});
+
 test('credentials cannot be forwarded to a different host and redirects are disabled', async () => {
     let called = false;
     const client = createBackendClient(host, {fetchImpl: async (_url, options) => {
@@ -73,4 +82,32 @@ test('standard beta versions keep the existing API wire format without changing 
         assert.deepEqual(sent, { ...data, version: expected });
         assert.equal(data.version, version);
     }
+});
+
+test('checks the cutoff independently and distinguishes an unavailable policy from a disabled one', async () => {
+    const active = async (destination, options) => {
+        assert.equal(destination.href, host + '/api/data/score_version_policy.php');
+        assert.equal(options.redirect, 'error');
+        return Response.json({ minimum_version: '1.11.0' });
+    };
+    assert.equal(await requiredScoreVersion(host, '1.10.3', active), '1.11.0');
+    assert.equal(await requiredScoreVersion(host, '1.11.0-beta', active), '1.11.0');
+    assert.equal(await requiredScoreVersion(host, '1.11.0', active), null);
+    assert.equal(await requiredScoreVersion(host, '1.12.0-beta.16', active), null);
+    assert.equal(await requiredScoreVersion(host, '1.10.3', async () =>
+        Response.json({ minimum_version: null })), null);
+    assert.equal(await requiredScoreVersion(host, '1.10.3', async () =>
+        Response.json({ error: 'Service unavailable.' }, { status: 503 })), undefined);
+});
+
+test('a score cutoff keeps the API connected and notifies the app', async () => {
+    const updates = [];
+    const response = { error: 'Update required', code: 'UPDATE_REQUIRED', minimum_version: '1.11.0' };
+    const client = createBackendClient(host, {
+        onScoreVersionRequired: version => updates.push(version),
+        fetchImpl: async () => Response.json(response, { status: 409 }),
+    });
+    assert.deepEqual(await client.post(url, {}), response);
+    assert.deepEqual(updates, ['1.11.0']);
+    assert.equal(client.getState().connected, true);
 });

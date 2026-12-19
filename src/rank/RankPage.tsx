@@ -10,7 +10,7 @@ import { rankSummary, type Rank } from '../ui/pageResources';
 
 const paths = ['overall', 'lead', 'rhythm', 'bass'] as const;
 
-// Show a podium place or the overall crown with a stable random caption.
+// Show a podium place or the overall leader with a stable random caption.
 function RankCard({
     player,
     rank,
@@ -23,10 +23,8 @@ function RankCard({
     const [verb] = useState(() => rankVerbs[Math.floor(Math.random() * rankVerbs.length)]);
     return (
         <div className={rank ? 'rank rank-card' : 'king rank-card'}>
-            {rank ? (
+            {rank !== undefined && (
                 <h2 className={['gold', 'silver', 'bronze'][rank - 1]}>{rank}</h2>
-            ) : (
-                <img src="../images/rock-king.png" alt="King of Rocksmith" />
             )}
             <div>
                 <button className="text-button" onClick={onSelect}>

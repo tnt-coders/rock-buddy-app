@@ -1,9 +1,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Sniffer } from './sniffer';
+import { gameOverlayLine } from './overlay';
+import { onOverlayEnabled, readOverlayEnabled } from '../overlay/enabled';
 import { useAuth } from '../ui/Session';
 import { errorMessage } from '../ui/api';
 import { useQueryClient } from '@tanstack/react-query';
+import type { GameOverlayState } from '../ui/desktop-state';
+
 
 type Runtime = { engine: Sniffer | null; error?: string; paused: boolean; retry: () => void };
 const GameplayContext = createContext<Runtime | null>(null);
@@ -62,6 +66,59 @@ export function GameplayProvider({ children }: { children: ReactNode }) {
             });
         });
     }, [client, engine]);
+
+    // Mirror the running engine into the optional in-game overlay; it never starts another reader.
+    // Config stops the engine without clearing it, so hide the overlay there and re-read settings on return.
+    useEffect(() => {
+        if (!engine || configuring) return;
+        let cancelled = false;
+        let unsubscribe: (() => void) | undefined;
+        let previous = '';
+
+        let enabled: boolean | undefined;
+        const currentEngine = engine;
+
+        // The native overlay reads saved appearance. This effect only mirrors the current game line.
+        function send(line: GameOverlayState | null) {
+            const key = JSON.stringify(line);
+            if (key === previous) return;
+            previous = key;
+            window.api.setGameOverlay(line);
+        }
+
+        const publish = () => {
+            const line = gameOverlayLine(currentEngine.getSnapshot(), auth.user_id);
+            send(line ? { ...line, size: 'medium' } : null);
+        };
+
+        function setEnabled(next: boolean) {
+            if (next === enabled) return;
+            enabled = next;
+            unsubscribe?.();
+            unsubscribe = undefined;
+            if (enabled) {
+                publish();
+                unsubscribe = currentEngine.subscribe(publish);
+            } else if (previous) {
+                send(null);
+            }
+        }
+
+        const stopListening = onOverlayEnabled(auth.user_id, setEnabled);
+        void readOverlayEnabled(auth.user_id).then(value => {
+            if (!cancelled && enabled === undefined) setEnabled(value);
+        }).catch(() => {
+            if (!cancelled) window.api.logMessage('Could not read the in-game overlay preference.');
+        });
+
+        // Hide a visible overlay when gameplay stops, Config opens, or the account signs out.
+        return () => {
+            cancelled = true;
+            stopListening();
+            unsubscribe?.();
+            if (previous) send(null);
+        };
+    }, [auth.user_id, configuring, engine]);
 
     return (
         <GameplayContext value={{ engine, error, paused: configuring, retry: () => setRevision((value) => value + 1) }}>

@@ -3,6 +3,8 @@ import { useDesktopState } from './useDesktopState';
 import type { DesktopUpdateState } from './desktop-state';
 import { Changelog } from './Changelog';
 
+const latestDesktopRelease = 'https://github.com/tnt-coders/rock-buddy-app/releases/latest';
+
 // Keep the action icons small and let the adjacent text name each control.
 function UpdateIcon({ kind }: { kind: 'download' | 'restart' | 'later' }) {
     const paths = {
@@ -20,7 +22,11 @@ function UpdateIcon({ kind }: { kind: 'download' | 'restart' | 'later' }) {
 }
 
 // A browser dialog asks when to restart without blocking gameplay or uploads.
-function UpdateDialog({ state, onLater }: { state: DesktopUpdateState; onLater: () => void }) {
+function UpdateDialog({ state, onLater, minimum }: {
+    state: DesktopUpdateState;
+    onLater: () => void;
+    minimum: string | null;
+}) {
     const dialog = useRef<HTMLDialogElement>(null);
     const laterButton = useRef<HTMLButtonElement>(null);
     const busy = useRef(false);
@@ -44,9 +50,9 @@ function UpdateDialog({ state, onLater }: { state: DesktopUpdateState; onLater: 
 
         try {
             const result = await window.api.installDesktopUpdate();
-            if (!result) setError('Could not restart Rock Buddy. Please try again.');
+            if (!result) setError('Could not restart RS Leaderboards. Please try again.');
         } catch {
-            setError('Could not restart Rock Buddy. Please try again.');
+            setError('Could not restart RS Leaderboards. Please try again.');
         } finally {
             busy.current = false;
             setPending(false);
@@ -68,9 +74,10 @@ function UpdateDialog({ state, onLater }: { state: DesktopUpdateState; onLater: 
                 if (event.key === 'Escape') event.preventDefault();
             }}
         >
-            <h2 id="update-title">Rock Buddy {state.version} is ready</h2>
+            <h2 id="update-title">{minimum ? 'Update required' : `RS Leaderboards ${state.version} is ready`}</h2>
             <p id="update-description">
-                Restart to install the update. Rock Buddy may take a few seconds to reopen after installation.
+                {minimum && `Score submissions require RS Leaderboards ${minimum} or later. `}
+                Restart to install the update. RS Leaderboards may take a few seconds to reopen after installation.
             </p>
             {message && <p role="status">{message}</p>}
             <div className="update-actions">
@@ -103,7 +110,7 @@ export function DesktopVersion() {
     return (
         <>
             <button className="desktop-version text-button" onClick={() => setShowChangelog(true)}
-                aria-label={`Changelog for Rock Buddy ${version}`} aria-haspopup="dialog" title="Changelog">
+                aria-label={`Changelog for RS Leaderboards ${version}`} aria-haspopup="dialog" title="Changelog">
                 v{version}
             </button>
             {showChangelog && <Changelog version={version} onClose={() => setShowChangelog(false)} />}
@@ -114,6 +121,7 @@ export function DesktopVersion() {
 // Keep checks quiet; show downloads in the header and allow reopening deferred updates.
 export function DesktopUpdates() {
     const state = useDesktopState(window.api.getUpdateState, window.api.onUpdateState);
+    const minimum = useRequiredScoreVersion();
     const [deferredVersion, setDeferredVersion] = useState(() => sessionStorage.getItem('deferred-update'));
     const ready = state?.status === 'ready';
     const showDialog = state?.status === 'installing' || (ready && state.version !== deferredVersion);
@@ -144,13 +152,65 @@ export function DesktopUpdates() {
                     Downloading{percent !== null ? ` ${percent}%` : '…'}
                 </span>
             )}
-            {ready && !showDialog && (
+            {minimum && (
+                <button className="header-update update-ready" onClick={() => {
+                    if (ready) reopen();
+                    else void window.api.openExternalLink(latestDesktopRelease);
+                }} title={`Score submissions require RS Leaderboards ${minimum} or later`}>
+                    <UpdateIcon kind="download" />Update required
+                </button>
+            )}
+            {!minimum && ready && !showDialog && (
                 <button className="header-update update-ready" onClick={reopen}
-                    title={`Rock Buddy ${state.version} is ready to install`} aria-haspopup="dialog">
+                    title={`RS Leaderboards ${state.version} is ready to install`} aria-haspopup="dialog">
                     <UpdateIcon kind="restart" />Update ready
                 </button>
             )}
-            {showDialog && state && <UpdateDialog key={state.version} state={state} onLater={later} />}
+            {showDialog && state && <UpdateDialog key={state.version} state={state} onLater={later} minimum={minimum} />}
         </>
     );
+}
+
+
+// Recheck the cutoff when the window regains focus and while it stays open.
+function useRequiredScoreVersion() {
+    const [minimum, setMinimum] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!window.api.getRequiredScoreVersion) return;
+        let active = true;
+        let pending = false;
+        let generation = 0;
+
+        const unsubscribe = window.api.onScoreVersionRequired?.((version) => {
+            generation++;
+            setMinimum(version);
+        });
+
+        async function refresh() {
+            if (pending) return;
+            pending = true;
+            const requested = generation;
+            try {
+                const version = await window.api.getRequiredScoreVersion();
+                if (active && requested === generation && version !== undefined) setMinimum(version);
+            } catch {
+                // Keep the last known cutoff when the website is unreachable.
+            } finally {
+                pending = false;
+            }
+        }
+
+        void refresh();
+        const timer = window.setInterval(refresh, 5 * 60 * 1000);
+        window.addEventListener('focus', refresh);
+        return () => {
+            active = false;
+            window.clearInterval(timer);
+            window.removeEventListener('focus', refresh);
+            unsubscribe?.();
+        };
+    }, []);
+
+    return minimum;
 }

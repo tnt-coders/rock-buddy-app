@@ -76,8 +76,16 @@ const product = beta ? 'Beta' : 'Staging';
     cipher.setAutoPadding(false);
     fs.writeFileSync(path.join(remote, 'LocalProfiles.json'), Buffer.concat([Buffer.alloc(20), cipher.update(padded), cipher.final()]));
     fs.writeFileSync(path.join(remote, 'ci-profile_PRFLDB'), 'synthetic profile placeholder');
-    const executable = production ? 'rock-buddy.exe' : `RockBuddy${product}.exe`;
-    const child = spawn(path.join(install, executable), ['--remote-debugging-port=9333'], {
+    const executable = path.join(install, production ? 'rock-buddy.exe' : `RockBuddy${product}.exe`);
+    // Load the native window tracker from the installed ASAR with Electron's Node runtime.
+    const windowTracker = spawnSync(executable, [
+        '-e',
+        "const { createWindowsGameBounds } = require(process.argv[1]); createWindowsGameBounds({})();",
+        path.join(asar, 'src', 'rocksmith-window.js'),
+    ], { timeout: 15000, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+    assert.equal(windowTracker.status, 0, windowTracker.stderr || windowTracker.error?.message || 'The installed window tracker must load');
+
+    const child = spawn(executable, ['--remote-debugging-port=9333'], {
         cwd: os.tmpdir(), stdio: 'ignore',
     });
     let socket;
@@ -130,7 +138,7 @@ const product = beta ? 'Beta' : 'Staging';
             assert.equal(response.result.result.value.notice, undefined, 'The header no longer shows a Beta badge');
             const windowTitle = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
                 `(Get-Process -Id ${child.pid}).MainWindowTitle`], { encoding: 'utf8' });
-            assert.match(windowTitle.stdout, /Rock Buddy Beta v\d+\.\d+\.\d+-beta\d+/);
+            assert.match(windowTitle.stdout, /RS Leaderboards Beta v\d+\.\d+\.\d+-beta\d+/);
         }
         assert.equal(response.result.result.value.sentinel, production ? true : null);
         for (const config of response.result.result.value.detected) {

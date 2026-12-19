@@ -14,15 +14,6 @@
 .app-shell[data-theme="streamer"] .app-dialog.support-welcome { --welcome-accent: var(--streamer-accent-color); }
 .app-shell[data-theme="classic"] .app-dialog.support-welcome { --welcome-accent: var(--retro-navy); }
 .support-welcome[open] { display: flex; flex-direction: column; }
-.support-welcome-logo {
-    order: -1;
-    align-self: center;
-    flex-shrink: 0;
-    object-fit: contain;
-    margin-bottom: 12px;
-    transform: rotate(-8deg);
-    filter: drop-shadow(4px 6px 0 color-mix(in srgb, var(--welcome-accent) 30%, transparent));
-}
 .app-dialog.support-welcome > h2 {
     font-size: 24px;
     font-weight: 800;

@@ -52,7 +52,7 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
 
     return (
         <main className="auth-page">
-            <h1>{signup ? 'Sign Up' : 'Rock Buddy'}</h1>
+            <h1>{signup ? 'Sign Up' : 'RS Leaderboards'}</h1>
             <form onSubmit={submit}>
                 <fieldset disabled={action.pending}>
                     <input
@@ -111,7 +111,6 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             <p>
                 <Link to={signup ? '/login' : '/signup'}>{signup ? 'Log In' : 'Sign Up'}</Link>
             </p>
-            <img className="rockbuddy" src="../images/rock-buddy.png" alt="Rock Buddy" />
         </main>
     );
 }

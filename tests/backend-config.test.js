@@ -4,9 +4,10 @@ const test = require('node:test');
 const { HOSTS, resolveBackend } = require('../src/backend-config');
 
 test('existing production installs keep the default store and session', () => {
-    const expected = { host: HOSTS.production, storeOptions: {}, webPreferences: {} };
+    const expected = { host: 'https://rsleaderboards.com', storeOptions: {}, webPreferences: {} };
     assert.deepEqual(resolveBackend(), expected);
     assert.deepEqual(resolveBackend(['--backend=production']), expected);
+    assert.deepEqual(resolveBackend(['https://rsleaderboards.com/']), expected);
     assert.deepEqual(resolveBackend(['https://rock-buddy.com/']), expected);
 });
 test('staging and local never select the production credential store or browser session', () => {

@@ -42,11 +42,11 @@ export class Rocksniffer {
                 const version = data['Version'];
                 const versionRegex = /-buddy$/;
                 if (!await window.api.semverGte(version, Rocksniffer.requiredVersion) || !versionRegex.test(version)) {
-                    throw new Error('Unsupported RockSniffer version. Close other RockSniffer instances and restart Rock Buddy to use its packaged reader.');
+                    throw new Error('Unsupported RockSniffer version. Close other RockSniffer instances and restart RS Leaderboards to use its packaged reader.');
                 }
             }
             else {
-                throw new Error("RockSniffer version could not be verified.\n\nRock Buddy may not function as expected.")
+                throw new Error("RockSniffer version could not be verified.\n\nRS Leaderboards may not function as expected.")
             }
 
             if (data.hasOwnProperty('success')) {
@@ -75,7 +75,7 @@ export class Rocksniffer {
 
         // Give RockSniffer 1000ms to create the file (it creates it on first startup)
         if (!await window.api.waitForFile(addonConfigFile, 1000)) {
-            throw new Error('RockSniffer could not start. Install the .NET 8 console runtime, then restart Rock Buddy.');
+            throw new Error('RockSniffer could not start. Install the .NET 8 console runtime, then restart RS Leaderboards.');
         }
 
         const addonConfig = JSON.parse(await window.api.readFile(addonConfigFile));

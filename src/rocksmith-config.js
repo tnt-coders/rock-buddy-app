@@ -1,7 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 
-// Discover local profiles; never copy another Rock Buddy account's selected profile.
+// Discover local profiles; never copy another RS Leaderboards account's selected profile.
 function resolveRocksmithConfig(store, userId, getSteamProfiles, getRocksmithProfiles) {
     if (!Number.isSafeInteger(userId) || userId <= 0) return null;
     const prefix = `user_data.${userId}.`;

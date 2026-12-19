@@ -21,7 +21,7 @@ export function BoulderBro() {
     }, []);
     return visible ? (
         <Modal
-            title="You found Boulder Bro, Rock Buddy's big brother!"
+            title="You found Boulder Bro!"
             onClose={() => setVisible(false)}
         >
             <img className="boulder-bro" src="../images/boulder-bro.png" alt="Boulder Bro" />

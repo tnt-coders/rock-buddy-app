@@ -4,8 +4,10 @@ import { useDesktopState } from './useDesktopState';
 
 // These notes describe the code bundled with this installer, including beta builds.
 const currentChanges = [
+    'Sniffer supports RS Extended Range charts for the September 2022 build of Rocksmith 2014 Remastered.',
+    'Enable the in-game overlay to see live stats and leaderboard placement. Right-click it to customize its appearance and drag it to save separate positions for browsing and playing.',
     'Lock your preferred path in Config to keep it selected in Search and Sniffer, including charts without that arrangement.',
-    'Rock Buddy opens automatically after an interactive Windows installation.',
+    'RS Leaderboards opens automatically after an interactive Windows installation.',
     'Sniffing continues while browsing other pages; Config still pauses tracking.',
     'Updates download automatically, with a choice to restart now or later. Click the version number for release notes and a manual update check.',
     'Sniffer columns fit the window by default. Show, hide, resize and reorder them, choose a font, and keep your choices after restarting.',
@@ -103,7 +105,7 @@ export function Changelog({ version, onClose }: { version: string; onClose: () =
                     <span aria-hidden={!isChecking}>Checking…</span>
                 </button>
                 <span role="status">{error || update?.message}</span>
-                <small className="changelog-update-hint">Rock Buddy automatically checks for updates</small>
+                <small className="changelog-update-hint">RS Leaderboards automatically checks for updates</small>
             </div>
             <div className="changelog-content" tabIndex={0} aria-label="Release notes">
                 {releases.map((release, index) => (
