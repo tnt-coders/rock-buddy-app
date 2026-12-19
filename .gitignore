@@ -3,6 +3,7 @@ release/
 node_modules/
 .idea
 
+rs_leaderboards_log*.txt
 rock_buddy_log*.txt
 .generated/
 

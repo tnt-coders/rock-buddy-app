@@ -49,9 +49,11 @@
         "webpack-cli": "^6.0.1"
     },
     "build": {
+        "productName": "RS Leaderboards",
         "icon": "images/icon-256x256",
         "target": "nsis",
         "nsis": {
+            "include": "tooling/shortcut-migration.nsh",
             "oneClick": true,
             "perMachine": false
         },

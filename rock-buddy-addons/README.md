@@ -1,13 +1,11 @@
-# Getting Started
+# Show RS Leaderboards in OBS Studio
 
-To start using addons, turn them on in the "config" window within Rock Buddy.
+1. In RS Leaderboards, open **Config** and turn on **Enabled** under **Addons**.
+2. Choose **Open Addons Folder** and locate the folder containing this README.
+3. In OBS Studio, add a **Browser** source, check **Local file** and select `capture/capture.html`.
 
-The default configuration settings should work for most users.
+If OBS and RS Leaderboards run on the same PC with the default settings, leave `config.js` unchanged.
 
-# Capture Addon
+## Using a second PC
 
-The capture addon provides a way to display Rock Buddy in OBS as a browser source for streamers. Simply add "capture/capture.html" into OBS as a browser source to use it!
-
-# Configuration
-
-If you plan on using addons with the default port on the same PC as you use Rock Buddy then there is no need to modify "config.js", however the hostname and port number are configurable to give flexibility to those with more complex setups. Just make sure the host name matches the name of the PC that is running Rock Buddy, and the port number matches what is in the Rock Buddy configuration page and you should be good to go!
+Set the add-ons host in RS Leaderboards to your gaming PC's local network IP address. Copy this entire folder to the streaming PC. In the copy of `config.js`, set `addonsHost` and `addonsPort` to match the host and port in **Config**. Select the copied `capture/capture.html` in OBS.

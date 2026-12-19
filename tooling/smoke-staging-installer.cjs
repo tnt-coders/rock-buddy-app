@@ -35,7 +35,7 @@ const product = beta ? 'Beta' : 'Staging';
     const metadata = JSON.parse(extractFile(asar, 'package.json'));
     assert.equal(metadata.name, production ? 'rock-buddy' : `rock-buddy-${channel}`);
     assert.equal(metadata.rockBuddyBackend, channel);
-    assert.ok(!listPackage(asar).some(file => /(?:\.private|\.env|rock_buddy_log|node_modules\/\.cache)/.test(file)));
+    assert.ok(!listPackage(asar).some(file => /(?:\.private|\.env|(?:rs_leaderboards|rock_buddy)_log|node_modules\/\.cache)/.test(file)));
 
     const updateFeed = yaml.load(fs.readFileSync(path.join(install, 'resources/app-update.yml'), 'utf8'));
     if (production) {
@@ -76,7 +76,35 @@ const product = beta ? 'Beta' : 'Staging';
     cipher.setAutoPadding(false);
     fs.writeFileSync(path.join(remote, 'LocalProfiles.json'), Buffer.concat([Buffer.alloc(20), cipher.update(padded), cipher.final()]));
     fs.writeFileSync(path.join(remote, 'ci-profile_PRFLDB'), 'synthetic profile placeholder');
-    const executable = path.join(install, production ? 'rock-buddy.exe' : `RockBuddy${product}.exe`);
+    const executable = path.join(install, production ? 'RS Leaderboards.exe' : `RockBuddy${product}.exe`);
+    if (production) {
+        assert.ok(!fs.existsSync(path.join(install, 'rock-buddy.exe')), 'No legacy executable');
+        const branding = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+            $ErrorActionPreference = 'Stop'
+            if ((Get-Item -LiteralPath $env:SMOKE_INSTALLER).VersionInfo.ProductName -cne 'RS Leaderboards') {
+                throw 'Incorrect installer product name'
+            }
+            $shell = New-Object -ComObject WScript.Shell
+            foreach ($folder in 'DesktopDirectory', 'Programs') {
+                $dir = [Environment]::GetFolderPath($folder)
+                $link = Join-Path $dir 'RS Leaderboards.lnk'
+                if (!(Test-Path -LiteralPath $link)) { throw "Missing shortcut at $link" }
+                if (Test-Path -LiteralPath (Join-Path $dir 'rock-buddy.lnk')) { throw "Legacy shortcut in $dir" }
+                $shell.CreateShortcut($link).TargetPath
+            }
+        `], {
+            timeout: 15000, encoding: 'utf8',
+            env: { ...process.env, SMOKE_INSTALLER: path.join(out, installers[0]) },
+        });
+        assert.equal(branding.status, 0, branding.stderr || branding.error?.message);
+        // Windows can expand the short path in TEMP when resolving a shortcut.
+        const targets = branding.stdout.trim().split(/\r?\n/);
+        assert.equal(targets.length, 2);
+        for (const target of targets) {
+            console.log('Checking RS Leaderboards shortcut', target, 'against', executable);
+            assert.equal(fs.realpathSync.native(target), fs.realpathSync.native(executable));
+        }
+    }
     // Load the native window tracker from the installed ASAR with Electron's Node runtime.
     const windowTracker = spawnSync(executable, [
         '-e',
@@ -84,6 +112,16 @@ const product = beta ? 'Beta' : 'Staging';
         path.join(asar, 'src', 'rocksmith-window.js'),
     ], { timeout: 15000, encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
     assert.equal(windowTracker.status, 0, windowTracker.stderr || windowTracker.error?.message || 'The installed window tracker must load');
+
+    // The installed app writes daily logs next to its executable.
+    const expiredLogs = ['rock_buddy_log_2000-01-01.txt', 'rs_leaderboards_log_2000-01-01.txt'];
+    for (const name of expiredLogs) {
+        const file = path.join(install, name);
+        fs.writeFileSync(file, 'expired');
+        fs.utimesSync(file, new Date(2000, 0, 1), new Date(2000, 0, 1));
+    }
+    const recentLog = path.join(install, 'rock_buddy_log_2000-01-02.txt');
+    fs.writeFileSync(recentLog, 'recent');
 
     const child = spawn(executable, ['--remote-debugging-port=9333'], {
         cwd: os.tmpdir(), stdio: 'ignore',
@@ -102,6 +140,10 @@ const product = beta ? 'Beta' : 'Staging';
             await new Promise(resolve => setTimeout(resolve, 500));
         }
         assert.ok(target, 'Installed app must reach its login page');
+        for (const name of expiredLogs) assert.ok(!fs.existsSync(path.join(install, name)), name);
+        assert.equal(fs.readFileSync(recentLog, 'utf8'), 'recent');
+        const logs = fs.readdirSync(install).filter(name => /^rs_leaderboards_log_\d{4}-\d{2}-\d{2}\.txt$/.test(name));
+        assert.ok(logs.some(name => fs.readFileSync(path.join(install, name), 'utf8').includes('RS Leaderboards v' + metadata.version + ' starting')));
         socket = new WebSocket(target.webSocketDebuggerUrl);
         await new Promise((resolve, reject) => { socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true }); });
         const response = await new Promise((resolve, reject) => {

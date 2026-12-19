@@ -71,7 +71,8 @@ let rocksnifferChildProcess = null;
 
 // Purge log files older than 30 days
 function purgeOldLogs() {
-    const logRegex = /rock_buddy_log_\d{4}-\d{2}-\d{2}[.]txt$/;
+    // Keep expiring pre-rebrand logs after an in-place update.
+    const logRegex = /^(?:rs_leaderboards|rock_buddy)_log_\d{4}-\d{2}-\d{2}[.]txt$/;
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
@@ -111,7 +112,7 @@ function logMessage(message) {
     const seconds = currentDate.getSeconds().toString().padStart(2, '0');
     const formattedDate = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
 
-    fs.appendFileSync("rock_buddy_log_" + year + "-" + month + "-" + day + ".txt", formattedDate + ': ' + text + "\n");
+    fs.appendFileSync(`rs_leaderboards_log_${year}-${month}-${day}.txt`, formattedDate + ': ' + text + "\n");
 }
 
 // Keep updates on the installer-provided feed; source and custom-backend launches cannot update.
